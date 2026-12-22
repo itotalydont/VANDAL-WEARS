@@ -89,6 +89,12 @@
             color: #ddd;
         }
 
+        .admin-note {
+            color: #bbb;
+            line-height: 1.5;
+            font-size: 14px;
+        }
+
         #inventory-list {
             display: grid;
             gap: 8px;
@@ -96,7 +102,7 @@
 
         .admin-row {
             display: grid;
-            grid-template-columns: minmax(180px, 1fr) 100px 100px 80px;
+            grid-template-columns: minmax(180px, 1fr) 130px 80px;
             gap: 12px;
             align-items: center;
             padding: 12px;
@@ -124,6 +130,10 @@
 
             .admin-row {
                 grid-template-columns: 1fr 1fr;
+            }
+
+            .admin-row span {
+                grid-column: 1 / -1;
             }
 
             .admin-row button {
@@ -165,6 +175,12 @@
         <section id="dashboard" class="admin-panel admin-hidden">
             <h2>Inventory</h2>
 
+            <p class="admin-note">
+                Manage stock by product and colour. Sizes remain available
+                on the customer website. Review existing stock before
+                migrating it to shared colour quantities.
+            </p>
+
             <div class="admin-controls">
                 <input
                     id="search"
@@ -172,11 +188,17 @@
                     placeholder="Search products, colours or stickers..."
                 >
 
+                <button id="load-all-stock" type="button">
+                    LOAD ALL STOCK
+                </button>
+
                 <button id="refresh" type="button">REFRESH</button>
                 <button id="logout" type="button">LOG OUT</button>
             </div>
 
-            <p id="status" role="status">Sign in to manage inventory.</p>
+            <p id="status" role="status">
+                Sign in to manage inventory.
+            </p>
 
             <div id="inventory-list"></div>
         </section>

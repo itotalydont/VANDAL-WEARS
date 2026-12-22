@@ -1,0 +1,641 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>VANDAL — The Atelier</title>
+
+    <link rel="icon" href="VANDAL LOGO.png">
+    <link rel="stylesheet" href="style.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Creepster&display=swap" rel="stylesheet">
+
+    <style>
+        .atelier-page {
+            max-width: 1450px;
+            margin: 0 auto;
+            padding: 48px 30px 80px;
+        }
+
+        .atelier-heading {
+            border-bottom: 2px solid #e2001a;
+            padding-bottom: 25px;
+            margin-bottom: 30px;
+        }
+
+        .atelier-heading .eyebrow {
+            color: #e2001a;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 3px;
+            margin-bottom: 10px;
+        }
+
+        .atelier-heading h1 {
+            font-family: 'Creepster', cursive;
+            font-size: clamp(42px, 7vw, 86px);
+            line-height: 1;
+            letter-spacing: 2px;
+            margin: 0 0 14px;
+        }
+
+        .atelier-heading p {
+            max-width: 620px;
+            color: #666;
+            font-size: 15px;
+            line-height: 1.7;
+        }
+
+        .atelier-search {
+            margin: 28px 0 35px;
+        }
+
+        .atelier-search input {
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
+            padding: 16px 18px;
+            border: 1px solid #d8d8d8;
+            border-bottom: 2px solid #141414;
+            border-radius: 0;
+            background: #f6f6f6;
+            color: #141414;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 15px;
+            outline: none;
+            transition: border-color .2s, background .2s;
+        }
+
+        .atelier-search input:focus {
+            border-color: #ff0000;
+            background: #fff;
+        }
+
+        .atelier-search input::placeholder {
+            color: #888;
+        }
+
+        .atelier-section-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            margin-bottom: 18px;
+        }
+
+        .atelier-section-title h2 {
+            font-size: 13px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin: 0;
+        }
+
+        .atelier-section-title span {
+            color: #e2001a;
+            font-size: 11px;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        .atelier-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 22px;
+        }
+
+        .atelier-card {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            color: #141414;
+            text-decoration: none;
+            border: 1px solid #e2e2e2;
+            background: #fff;
+            transition: border-color .2s, transform .2s;
+        }
+
+        a.atelier-card:hover,
+        .atelier-card:hover {
+            border-color: #ff0000;
+        }
+
+        a.atelier-card:hover {
+            transform: translateY(-4px);
+        }
+
+        .atelier-card-image {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            aspect-ratio: 4 / 5;
+            overflow: hidden;
+            background: #f0f0f0;
+        }
+
+        .atelier-card-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform .35s;
+        }
+
+        .atelier-card:hover .atelier-card-image img {
+            transform: scale(1.035);
+        }
+
+        .atelier-card-label {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            background: #e2001a;
+            color: #fff;
+            padding: 7px 10px;
+            font-size: 10px;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        .atelier-card-info {
+            padding: 18px;
+        }
+
+        .atelier-card-info h3 {
+            font-size: 16px;
+            letter-spacing: .5px;
+            margin: 0 0 8px;
+        }
+
+        .atelier-card-info p {
+            color: #777;
+            font-size: 12px;
+            line-height: 1.6;
+            margin: 0;
+        }
+
+        .atelier-card-info .atelier-link {
+            display: inline-block;
+            margin-top: 15px;
+            color: #e2001a;
+            font-size: 11px;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        .atelier-upcoming {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 220px;
+            aspect-ratio: 4 / 5;
+            padding: 20px;
+            box-sizing: border-box;
+            background: #141414;
+            color: #fff;
+            text-align: center;
+        }
+
+        .atelier-upcoming h3 {
+            font-family: 'Creepster', cursive;
+            font-size: clamp(34px, 5vw, 58px);
+            color: #ff0000;
+            letter-spacing: 2px;
+            margin: 0 0 12px;
+        }
+
+        .atelier-upcoming p {
+            color: #ccc;
+            font-size: 11px;
+            letter-spacing: 2px;
+        }
+
+        .atelier-empty {
+            grid-column: 1 / -1;
+            padding: 40px 20px;
+            text-align: center;
+            color: #777;
+            border: 1px solid #e2e2e2;
+            line-height: 1.7;
+        }
+
+        .atelier-empty strong {
+            display: block;
+            color: #e2001a;
+            margin-bottom: 8px;
+        }
+
+        .atelier-bottom-line {
+            margin-top: 60px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e2e2;
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+            color: #777;
+            font-size: 10px;
+            letter-spacing: 1px;
+        }
+
+        @media (max-width: 760px) {
+            .atelier-page {
+                padding: 35px 16px 55px;
+            }
+
+            .atelier-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 12px;
+            }
+
+            .atelier-card-info {
+                padding: 12px;
+            }
+
+            .atelier-card-info h3 {
+                font-size: 13px;
+            }
+
+            .atelier-card-info p {
+                font-size: 11px;
+            }
+
+            .atelier-upcoming {
+                padding: 12px;
+            }
+
+            .atelier-bottom-line {
+                flex-direction: column;
+            }
+        }
+
+        @media (max-width: 380px) {
+            .atelier-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- NAVIGATION -->
+<nav class="navbar nav">
+
+    <a class="logo" href="index.html" aria-label="VANDAL Home">
+        <img src="VANDAL LOGO.png" alt="VANDAL Logo">
+        <span>VANDAL</span>
+    </a>
+
+    <button
+        class="menu-toggle"
+        type="button"
+        onclick="toggleMenu()"
+        aria-label="Toggle navigation menu"
+        aria-controls="navLinks"
+    >
+        <span class="bars">
+            <span></span>
+            <span></span>
+            <span></span>
+        </span>
+        MENU
+    </button>
+
+    <ul class="nav-links" id="navLinks">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="shop.html">Shop</a></li>
+        <li><a href="atelier.html" class="active">The Atelier</a></li>
+        <li><a href="about.html">About Us</a></li>
+        <li><a href="contact.html">Contact</a></li>
+        <li><a href="cart.html">Cart</a></li>
+        <li><a href="unreleased.html">Unreleased</a></li>
+    </ul>
+
+</nav>
+
+<!-- ATELIER CONTENT -->
+<main class="atelier-page">
+
+    <header class="atelier-heading">
+        <div class="eyebrow">VANDAL / CREATIVE ARCHIVE</div>
+
+        <h1>THE ATELIER</h1>
+
+        <p>
+            Every collection begins with an idea. Explore the pieces,
+            references and expressions that make up the VANDAL universe.
+            This is only the beginning.
+        </p>
+    </header>
+
+    <!-- PRODUCT AND COLLECTION SEARCH -->
+    <div class="atelier-search">
+        <input
+            type="search"
+            id="atelierSearch"
+            placeholder="Search products, colours or collections..."
+            aria-label="Search VANDAL products and collections"
+            autocomplete="off"
+        >
+    </div>
+
+    <!-- PRODUCT SEARCH RESULTS -->
+    <section
+        id="productSearchSection"
+        aria-labelledby="productSearchHeading"
+        hidden
+        style="margin-bottom: 40px;"
+    >
+        <div class="atelier-section-title">
+            <h2 id="productSearchHeading">Products</h2>
+            <span id="productResultCount">0 RESULTS</span>
+        </div>
+
+        <div class="atelier-grid" id="productSearchResults"></div>
+    </section>
+
+    <!-- COLLECTIONS -->
+    <section aria-labelledby="atelierCollections">
+
+        <div class="atelier-section-title">
+            <h2 id="atelierCollections">Collections</h2>
+            <span id="atelierCount">VANDAL ARCHIVE</span>
+        </div>
+
+        <div class="atelier-grid" id="atelierGrid">
+
+            <!-- CURRENT COLLECTION -->
+            <a
+                class="atelier-card"
+                href="shop.html"
+                data-search="vr intro first drop collection shop available"
+            >
+                <div class="atelier-card-image">
+                    <img
+                        src="VANDAL LOGO.png"
+                        alt="VANDAL V-R collection"
+                    >
+
+                    <span class="atelier-card-label">AVAILABLE NOW</span>
+                </div>
+
+                <div class="atelier-card-info">
+                    <h3>V-R INTRO</h3>
+
+                    <p>
+                        The first expression. The beginning of the VANDAL archive.
+                    </p>
+
+                    <span class="atelier-link">EXPLORE COLLECTION ↗</span>
+                </div>
+            </a>
+
+            <!-- ONE UPCOMING COLLECTION -->
+            <div
+                class="atelier-card"
+                data-search="upcoming next collection unreleased coming soon"
+            >
+                <div class="atelier-upcoming">
+                    <div>
+                        <h3>????</h3>
+                        <p>SOMETHING IS TAKING SHAPE</p>
+                    </div>
+                </div>
+
+                <div class="atelier-card-info">
+                    <h3>UPCOMING</h3>
+
+                    <p>
+                        The next expression is still being formed.
+                    </p>
+
+                    <span class="atelier-link">COMING SOON</span>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <div class="atelier-bottom-line">
+        <span>VANDAL — BORN IN NIGERIA</span>
+        <span>ONE NAME. NO FIXED IDENTITY.</span>
+    </div>
+
+</main>
+
+<!-- LOAD THE SHARED PRODUCT CATALOG FIRST -->
+<script src="products.js"></script>
+
+<!-- EXISTING WEBSITE NAVIGATION SCRIPT -->
+<script src="site.js"></script>
+
+<!-- ATELIER SEARCH -->
+<script>
+(function () {
+    const searchInput = document.getElementById("atelierSearch");
+
+    const collectionCards = Array.from(
+        document.querySelectorAll("#atelierGrid [data-search]")
+    );
+
+    const collectionCount = document.getElementById("atelierCount");
+
+    const productSection = document.getElementById("productSearchSection");
+    const productResults = document.getElementById("productSearchResults");
+    const productCount = document.getElementById("productResultCount");
+
+    const collectionGrid = document.getElementById("atelierGrid");
+
+    function getProductCatalog() {
+        if (typeof PRODUCTS !== "undefined" && Array.isArray(PRODUCTS)) {
+            return PRODUCTS;
+        }
+
+        return [];
+    }
+
+    function formatProductPrice(price) {
+        if (typeof formatPrice === "function") {
+            return formatPrice(price);
+        }
+
+        return "₦" + Number(price).toLocaleString("en-NG");
+    }
+
+    function makeProductCard(product, index) {
+        const card = document.createElement("a");
+
+        card.className = "atelier-card";
+        card.href = "product.html?id=" + index;
+
+        const imageArea = document.createElement("div");
+        imageArea.className = "atelier-card-image";
+
+        const imageFiles = Array.isArray(product.colors)
+            ? product.colors
+            : [];
+
+        if (imageFiles.length > 0) {
+            const image = document.createElement("img");
+
+            image.src = imageFiles[0];
+            image.alt = product.name || "VANDAL product";
+            image.loading = "lazy";
+
+            image.onerror = function () {
+                this.style.display = "none";
+            };
+
+            imageArea.appendChild(image);
+        } else {
+            imageArea.style.background = "#141414";
+        }
+
+        const info = document.createElement("div");
+        info.className = "atelier-card-info";
+
+        const name = document.createElement("h3");
+        name.textContent = product.name || "VANDAL PRODUCT";
+
+        const price = document.createElement("p");
+        price.textContent = formatProductPrice(product.price);
+
+        const link = document.createElement("span");
+        link.className = "atelier-link";
+        link.textContent = "VIEW PRODUCT ↗";
+
+        info.appendChild(name);
+        info.appendChild(price);
+        info.appendChild(link);
+
+        card.appendChild(imageArea);
+        card.appendChild(info);
+
+        return card;
+    }
+
+    function filterAtelier() {
+        const query = searchInput.value.trim().toLowerCase();
+
+        // Search collection cards.
+        let visibleCollections = 0;
+
+        collectionCards.forEach(function (card) {
+            const searchableText = (
+                (card.dataset.search || "") + " " + card.innerText
+            ).toLowerCase();
+
+            const matches = !query || searchableText.includes(query);
+
+            card.style.display = matches ? "" : "none";
+
+            if (matches) {
+                visibleCollections++;
+            }
+        });
+
+        collectionCount.textContent = query
+            ? visibleCollections + (
+                visibleCollections === 1
+                    ? " COLLECTION"
+                    : " COLLECTIONS"
+            )
+            : "VANDAL ARCHIVE";
+
+        // Clear previous product results.
+        productResults.replaceChildren();
+
+        // Search the shared PRODUCTS catalog.
+        const catalog = getProductCatalog();
+
+        const matchingProducts = query
+            ? catalog
+                .map(function (product, index) {
+                    return { product: product, index: index };
+                })
+                .filter(function (item) {
+                    const product = item.product;
+
+                    const searchableFields = [
+                        product.name || "",
+                        ...(Array.isArray(product.colors)
+                            ? product.colors
+                            : []),
+                        ...(Array.isArray(product.sizes)
+                            ? product.sizes
+                            : []),
+                        ...(Array.isArray(product.packOptions)
+                            ? product.packOptions.map(function (option) {
+                                return option.count + " stickers";
+                            })
+                            : [])
+                    ];
+
+                    return searchableFields
+                        .join(" ")
+                        .toLowerCase()
+                        .includes(query);
+                })
+            : [];
+
+        productSection.hidden = !query;
+
+        productCount.textContent = matchingProducts.length + (
+            matchingProducts.length === 1 ? " RESULT" : " RESULTS"
+        );
+
+        matchingProducts.forEach(function (item) {
+            productResults.appendChild(
+                makeProductCard(item.product, item.index)
+            );
+        });
+
+        // Show a message if neither collections nor products match.
+        let emptyMessage = document.getElementById("atelierEmpty");
+
+        if (query && visibleCollections === 0 &&
+            matchingProducts.length === 0) {
+
+            if (!emptyMessage) {
+                emptyMessage = document.createElement("div");
+                emptyMessage.id = "atelierEmpty";
+                emptyMessage.className = "atelier-empty";
+
+                const heading = document.createElement("strong");
+                heading.textContent = "NO MATCHES FOUND";
+
+                const message = document.createElement("p");
+                message.textContent =
+                    catalog.length === 0
+                        ? "The product catalog could not be loaded. Check that products.js is in the same folder."
+                        : "Try another product name or colour.";
+
+                emptyMessage.appendChild(heading);
+                emptyMessage.appendChild(message);
+                collectionGrid.appendChild(emptyMessage);
+            } else {
+                const message = emptyMessage.querySelector("p");
+
+                if (message) {
+                    message.textContent = catalog.length === 0
+                        ? "The product catalog could not be loaded. Check that products.js is in the same folder."
+                        : "Try another product name or colour.";
+                }
+            }
+
+            emptyMessage.style.display = "";
+        } else if (emptyMessage) {
+            emptyMessage.style.display = "none";
+        }
+    }
+
+    searchInput.addEventListener("input", filterAtelier);
+
+})();
+</script>
+
+</body>
+</html>

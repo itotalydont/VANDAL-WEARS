@@ -1,0 +1,190 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VANDAL — Stock Admin</title>
+    <link rel="stylesheet" href="style.css">
+
+    <style>
+        body {
+            background: #111;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 24px;
+        }
+
+        .admin-container {
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+
+        h1, h2 {
+            text-transform: uppercase;
+        }
+
+        h1 span {
+            color: #e2001a;
+        }
+
+        .admin-panel {
+            background: #1b1b1b;
+            border: 1px solid #444;
+            padding: 24px;
+            margin: 20px 0;
+        }
+
+        input, button {
+            font: inherit;
+            padding: 12px;
+            box-sizing: border-box;
+        }
+
+        input {
+            background: #fff;
+            color: #111;
+            border: 1px solid #888;
+            max-width: 100%;
+        }
+
+        button {
+            background: #e2001a;
+            color: #fff;
+            border: 0;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        .admin-hidden {
+            display: none !important;
+        }
+
+        #login-form {
+            display: grid;
+            gap: 12px;
+            max-width: 420px;
+        }
+
+        .admin-controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        #search {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        #status {
+            overflow-wrap: anywhere;
+            color: #ddd;
+        }
+
+        #inventory-list {
+            display: grid;
+            gap: 8px;
+        }
+
+        .admin-row {
+            display: grid;
+            grid-template-columns: minmax(180px, 1fr) 100px 100px 80px;
+            gap: 12px;
+            align-items: center;
+            padding: 12px;
+            background: #252525;
+            border: 1px solid #444;
+        }
+
+        .admin-row span {
+            overflow-wrap: anywhere;
+        }
+
+        .admin-row input {
+            width: 100%;
+            min-width: 0;
+        }
+
+        @media (max-width: 650px) {
+            body {
+                padding: 12px;
+            }
+
+            .admin-panel {
+                padding: 14px;
+            }
+
+            .admin-row {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .admin-row button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="admin-container">
+        <h1><span>VANDAL</span> / STOCK CONTROL</h1>
+        <p>Private inventory management</p>
+
+        <section id="login" class="admin-panel">
+            <h2>Admin Login</h2>
+
+            <form id="login-form">
+                <label for="email">Email</label>
+                <input
+                    id="email"
+                    type="email"
+                    autocomplete="username"
+                    required
+                >
+
+                <label for="password">Password</label>
+                <input
+                    id="password"
+                    type="password"
+                    autocomplete="current-password"
+                    required
+                >
+
+                <button type="submit">SIGN IN</button>
+            </form>
+        </section>
+
+        <section id="dashboard" class="admin-panel admin-hidden">
+            <h2>Inventory</h2>
+
+            <div class="admin-controls">
+                <input
+                    id="search"
+                    type="search"
+                    placeholder="Search products, colours or stickers..."
+                >
+
+                <button id="refresh" type="button">REFRESH</button>
+                <button id="logout" type="button">LOG OUT</button>
+            </div>
+
+            <p id="status" role="status">Sign in to manage inventory.</p>
+
+            <div id="inventory-list"></div>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
+    <script src="products.js"></script>
+    <script src="admin.js"></script>
+</body>
+</html>

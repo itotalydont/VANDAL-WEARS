@@ -1,12 +1,16 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>VANDAL — Unreleased</title>
+
     <link rel="icon" href="VANDAL LOGO.png">
     <link rel="stylesheet" href="style.css">
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Creepster&display=swap" rel="stylesheet">
@@ -16,127 +20,202 @@
 
 <nav class="navbar nav">
 
-<div class="logo">
-<img src="VANDAL LOGO.png" alt="VANDAL Logo">
-<span>VANDAL</span>
-</div>
+    <div class="logo">
+        <a href="index.html" aria-label="VANDAL Home">
+            <img src="VANDAL LOGO.png" alt="VANDAL Logo">
+        </a>
+        <span>VANDAL</span>
+    </div>
 
-<button class="menu-toggle" onclick="toggleMenu()">
-<span class="bars"><span></span><span></span><span></span></span>
-MENU
-</button>
+    <button
+        class="menu-toggle"
+        type="button"
+        onclick="toggleMenu()"
+        aria-label="Toggle navigation menu"
+    >
+        <span class="bars">
+            <span></span>
+            <span></span>
+            <span></span>
+        </span>
+        MENU
+    </button>
 
-<ul class="nav-links" id="navLinks">
-<li><a href="index.html">Home</a></li>
-<li><a href="shop.html">Shop</a></li>
-<li><a href="contact.html">Contact</a></li>
-<li><a href="cart.html">Cart</a></li>
-<li><a href="unreleased.html" class="active">Unreleased</a></li>
-</ul>
+    <ul class="nav-links" id="navLinks">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="atelier.html">Atelier</a></li>
+        <li><a href="shop.html">Shop All</a></li>
+        <li><a href="about.html">About Us</a></li>
+        <li><a href="contact.html">Contact</a></li>
+        <li><a href="cart.html">Cart</a></li>
+        <li><a href="unreleased.html" class="active">Unreleased</a></li>
+    </ul>
 
 </nav>
 
+<!-- ACCESS CODE GATE -->
+
 <div class="gate-screen gate-inline" id="gateScreen">
 
-<div class="gate-box">
+    <div class="gate-box">
 
-<h1>UNRELEASED</h1>
+        <h1>UNRELEASED</h1>
 
-<p class="gate-sub">Enter access code to view exclusive pieces</p>
+        <p class="gate-sub">
+            Enter access code to view exclusive pieces
+        </p>
 
-<div class="gate-row">
-<input type="text" id="entryCode" placeholder="Access code">
-<button onclick="checkCode()">ENTER</button>
+        <div class="gate-row">
+            <input
+                type="text"
+                id="entryCode"
+                placeholder="Access code"
+                autocomplete="off"
+                aria-label="Unreleased access code"
+            >
+
+            <button type="button" onclick="checkCode()">
+                ENTER
+            </button>
+        </div>
+
+        <p class="gate-msg" id="codeMsg" role="status"></p>
+
+    </div>
+
 </div>
 
-<p class="gate-msg" id="codeMsg"></p>
-
-</div>
-
-</div>
+<!-- UNRELEASED CONTENT -->
 
 <div id="unreleasedContent" style="display:none;">
 
-<div class="unreleased-header">
-<h1>UNRELEASED</h1>
-<p>Pieces not yet in the shop. You found this early.</p>
-</div>
+    <div class="unreleased-header">
+        <h1>UNRELEASED</h1>
+        <p>Pieces not yet in the shop. You found this early.</p>
+    </div>
 
-<div class="products">
+    <div class="products">
 
-<div class="product-card unreleased-card">
-<div class="coming-soon-badge">COMING SOON</div>
-<div style="height:280px;background:var(--gray-100);display:flex;align-items:center;justify-content:center;color:var(--gray-500);font-size:13px;text-align:center;padding:20px;">
-Teaser image coming soon
-</div>
-<div class="product-card-info">
-<h3>PROJECT 001</h3>
-<div class="price">Reveal soon</div>
-</div>
-</div>
+        <div class="product-card unreleased-card">
 
-<div class="product-card unreleased-card">
-<div class="coming-soon-badge">COMING SOON</div>
-<div style="height:280px;background:var(--gray-100);display:flex;align-items:center;justify-content:center;color:var(--gray-500);font-size:13px;text-align:center;padding:20px;">
-Teaser image coming soon
-</div>
-<div class="product-card-info">
-<h3>PROJECT 002</h3>
-<div class="price">Reveal soon</div>
-</div>
-</div>
+            <div class="coming-soon-badge">
+                COMING SOON
+            </div>
 
-<div class="product-card unreleased-card">
-<div class="coming-soon-badge">COMING SOON</div>
-<div style="height:280px;background:var(--gray-100);display:flex;align-items:center;justify-content:center;color:var(--gray-500);font-size:13px;text-align:center;padding:20px;">
-Teaser image coming soon
-</div>
-<div class="product-card-info">
-<h3>PROJECT 003</h3>
-<div class="price">Reveal soon</div>
-</div>
-</div>
+            <div style="
+                height:280px;
+                background:var(--gray-100);
+                display:flex;
+                align-items:center;
+                justify-content:center;
+                color:var(--gray-500);
+                font-size:13px;
+                text-align:center;
+                padding:20px;
+            ">
+                Teaser image coming soon
+            </div>
 
-</div>
+            <div class="product-card-info">
+                <h3>PROJECT 001</h3>
+                <div class="price">Reveal soon</div>
+            </div>
+
+        </div>
+
+        <div class="product-card unreleased-card">
+
+            <div class="coming-soon-badge">
+                COMING SOON
+            </div>
+
+            <div style="
+                height:280px;
+                background:var(--gray-100);
+                display:flex;
+                align-items:center;
+                justify-content:center;
+                color:var(--gray-500);
+                font-size:13px;
+                text-align:center;
+                padding:20px;
+            ">
+                Teaser image coming soon
+            </div>
+
+            <div class="product-card-info">
+                <h3>PROJECT 002</h3>
+                <div class="price">Reveal soon</div>
+            </div>
+
+        </div>
+
+        <div class="product-card unreleased-card">
+
+            <div class="coming-soon-badge">
+                COMING SOON
+            </div>
+
+            <div style="
+                height:280px;
+                background:var(--gray-100);
+                display:flex;
+                align-items:center;
+                justify-content:center;
+                color:var(--gray-500);
+                font-size:13px;
+                text-align:center;
+                padding:20px;
+            ">
+                Teaser image coming soon
+            </div>
+
+            <div class="product-card-info">
+                <h3>PROJECT 003</h3>
+                <div class="price">Reveal soon</div>
+            </div>
+
+        </div>
+
+    </div>
 
 </div>
 
 <script src="site.js"></script>
 
 <script>
-
 const UNRELEASED_CODE = "VNDLISFREDM";
 
-function unlock(){
-sessionStorage.setItem("vandalUnreleasedUnlocked", "true");
-document.getElementById("gateScreen").style.display = "none";
-document.getElementById("unreleasedContent").style.display = "block";
+function unlock() {
+    sessionStorage.setItem("vandalUnreleasedUnlocked", "true");
+
+    document.getElementById("gateScreen").style.display = "none";
+    document.getElementById("unreleasedContent").style.display = "block";
 }
 
-function checkCode(){
+function checkCode() {
+    const input = document.getElementById("entryCode");
+    const msg = document.getElementById("codeMsg");
+    const value = input.value.trim().toUpperCase();
 
-const input = document.getElementById("entryCode");
-const msg = document.getElementById("codeMsg");
-const value = input.value.trim().toUpperCase();
-
-if(value === UNRELEASED_CODE){
-unlock();
-} else {
-msg.textContent = "Incorrect code.";
+    if (value === UNRELEASED_CODE) {
+        msg.textContent = "";
+        unlock();
+    } else {
+        msg.textContent = "Incorrect code.";
+        input.focus();
+    }
 }
 
-}
-
-document.getElementById("entryCode").addEventListener("keydown", function(e){
-if(e.key === "Enter"){
-checkCode();
-}
+document.getElementById("entryCode").addEventListener("keydown", function(e) {
+    if (e.key === "Enter") {
+        checkCode();
+    }
 });
 
-if(sessionStorage.getItem("vandalUnreleasedUnlocked") === "true"){
-unlock();
+if (sessionStorage.getItem("vandalUnreleasedUnlocked") === "true") {
+    unlock();
 }
-
 </script>
 
 </body>

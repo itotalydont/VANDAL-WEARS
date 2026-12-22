@@ -1,12 +1,16 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>VANDAL SHOP</title>
+
     <link rel="icon" href="VANDAL LOGO.png">
     <link rel="stylesheet" href="style.css">
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Creepster&display=swap" rel="stylesheet">
@@ -16,97 +20,242 @@
 
 <nav class="navbar nav">
 
-<div class="logo">
-<img src="VANDAL LOGO.png" alt="VANDAL Logo">
-<span>VANDAL</span>
-</div>
+    <div class="logo">
+        <img src="VANDAL LOGO.png" alt="VANDAL Logo">
+        <span>VANDAL</span>
+    </div>
 
-<button class="menu-toggle" onclick="toggleMenu()">
-<span class="bars"><span></span><span></span><span></span></span>
-MENU
-</button>
+    <button
+        class="menu-toggle"
+        type="button"
+        onclick="toggleMenu()"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="navLinks"
+    >
+        <span class="bars">
+            <span></span>
+            <span></span>
+            <span></span>
+        </span>
+        MENU
+    </button>
 
-<ul class="nav-links" id="navLinks">
-<li><a href="index.html">Home</a></li>
-<li><a href="shop.html" class="active">Shop</a></li>
-<li><a href="contact.html">Contact</a></li>
-<li><a href="cart.html">Cart</a></li>
-<li><a href="unreleased.html">Unreleased</a></li>
-</ul>
+    <ul class="nav-links" id="navLinks">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="atelier.html">Atelier</a></li>
+        <li><a href="shop.html" class="active">Shop All</a></li>
+        <li><a href="about.html">About Us</a></li>
+        <li><a href="contact.html">Contact</a></li>
+        <li><a href="cart.html">Cart</a></li>
+        <li><a href="unreleased.html">Unreleased</a></li>
+    </ul>
 
 </nav>
 
-<div class="search-wrap">
-<input type="text" id="searchInput" placeholder="Search products..." oninput="renderProducts()">
-</div>
+<main>
 
-<div class="products" id="products"></div>
+    <div class="search-wrap">
+        <input
+            type="search"
+            id="searchInput"
+            placeholder="Search products..."
+            aria-label="Search products"
+        >
+    </div>
+
+    <div class="products" id="products" aria-live="polite">
+        <div class="no-results">Loading VANDAL products...</div>
+    </div>
+
+</main>
 
 <script src="products.js"></script>
 <script src="site.js"></script>
 
 <script>
+(function () {
+    "use strict";
 
-const container = document.getElementById("products");
+    const container = document.getElementById("products");
+    const searchInput = document.getElementById("searchInput");
 
-function renderProducts(){
-    window.addEventListener(
-    "vandalCurrencyChanged",
-    renderProducts
-);
+    function showMessage(message) {
+        container.innerHTML = "";
 
-const query =
-document.getElementById("searchInput").value.trim().toLowerCase();
+        const element = document.createElement("div");
+        element.className = "no-results";
+        element.textContent = message;
 
-container.innerHTML = "";
+        container.appendChild(element);
+    }
 
-let matchCount = 0;
+    function getCatalog() {
+        if (!Array.isArray(window.PRODUCTS)) {
+            return null;
+        }
 
-PRODUCTS.forEach(function(p, index){
+        return window.PRODUCTS;
+    }
 
-if(query && !p.name.toLowerCase().includes(query)){
-return;
-}
+    function getPrice(price) {
+        if (typeof window.formatVandalPrice === "function") {
+            return window.formatVandalPrice(price);
+        }
 
-matchCount++;
+        if (typeof window.formatPrice === "function") {
+            return window.formatPrice(price);
+        }
 
-const swatches = p.colors.slice(0, 6).map(function(c){
-return '<div class="dot" style="background:' + guessColor(c) + '"></div>';
-}).join("");
+        return "₦" + Number(price).toLocaleString("en-NG");
+    }
 
-container.innerHTML += `
+    function getColorName(filename) {
+        if (typeof window.guessColor === "function") {
+            return window.guessColor(filename);
+        }
 
-<a class="product-card" href="product.html?id=${index}">
+        const name = String(filename || "").toLowerCase();
 
-<img src="${p.colors[0]}" alt="${p.name}" loading="lazy">
+        const colors = [
+            "red",
+            "blue",
+            "gray",
+            "pink",
+            "white",
+            "green",
+            "lime",
+            "black"
+        ];
 
-<div class="product-card-info">
-<h3>${p.name}</h3>
-<div class="price">${formatPrice(p.price)}</div>
-<div class="swatch-preview">${swatches}</div>
-</div>
+        for (const color of colors) {
+            if (name.includes(color)) {
+                return color;
+            }
+        }
 
-</a>
+        return "white";
+    }
 
-`;
+    function createProductCard(product, index) {
+        const card = document.createElement("a");
+        card.className = "product-card";
+        card.href = "product.html?id=" + index;
 
-});
+        const image = document.createElement("img");
+        image.src = Array.isArray(product.colors) && product.colors.length
+            ? product.colors[0]
+            : "VANDAL LOGO.png";
+        image.alt = product.name || "VANDAL product";
+        image.loading = "lazy";
 
-if(matchCount === 0){
-container.innerHTML =
-`<div class="no-results">No products match "${document.getElementById("searchInput").value}".</div>`;
-}
+        image.onerror = function () {
+            this.onerror = null;
+            this.src = "VANDAL LOGO.png";
+            this.classList.add("product-image-fallback");
+        };
 
-}
+        const info = document.createElement("div");
+        info.className = "product-card-info";
 
-if(typeof PRODUCTS === "undefined"){
-container.innerHTML =
-'<div class="no-results">Products failed to load. Make sure products.js is uploaded in the same folder as this page.</div>';
-} else {
-renderProducts();
-}
+        const title = document.createElement("h3");
+        title.textContent = product.name || "VANDAL Product";
 
+        const price = document.createElement("div");
+        price.className = "price";
+        price.textContent = getPrice(product.price);
+
+        const swatches = document.createElement("div");
+        swatches.className = "swatch-preview";
+
+        const colors = Array.isArray(product.colors)
+            ? product.colors.slice(0, 6)
+            : [];
+
+        colors.forEach(function (colorFile) {
+            const dot = document.createElement("div");
+            dot.className = "dot";
+            dot.style.backgroundColor = getColorName(colorFile);
+            dot.setAttribute(
+                "aria-label",
+                getColorName(colorFile) + " colour"
+            );
+            swatches.appendChild(dot);
+        });
+
+        info.appendChild(title);
+        info.appendChild(price);
+        info.appendChild(swatches);
+
+        card.appendChild(image);
+        card.appendChild(info);
+
+        return card;
+    }
+
+    function renderProducts() {
+        const products = getCatalog();
+
+        if (!products) {
+            showMessage(
+                "Products could not load. Check that products.js exists beside shop.html and inspect the browser Console for errors."
+            );
+            return;
+        }
+
+        const query = searchInput.value.trim().toLowerCase();
+
+        container.innerHTML = "";
+
+        let matchCount = 0;
+
+        products.forEach(function (product, index) {
+            if (!product || typeof product !== "object") {
+                return;
+            }
+
+            const name = String(product.name || "");
+
+            if (query && !name.toLowerCase().includes(query)) {
+                return;
+            }
+
+            container.appendChild(createProductCard(product, index));
+            matchCount++;
+        });
+
+        if (matchCount === 0) {
+            showMessage(
+                query
+                    ? 'No products match "' + searchInput.value + '".'
+                    : "No products are currently available."
+            );
+        }
+    }
+
+    searchInput.addEventListener("input", renderProducts);
+
+    window.addEventListener("vandalCurrencyChanged", renderProducts);
+
+    window.addEventListener("storage", function (event) {
+        if (event.key === "vandalCurrency") {
+            renderProducts();
+        }
+    });
+
+    try {
+        renderProducts();
+    } catch (error) {
+        console.error("VANDAL Shop rendering error:", error);
+
+        showMessage(
+            "Something went wrong while displaying products. Open the browser Console to see the exact error."
+        );
+    }
+
+})();
 </script>
 
 </body>
 </html>
+```

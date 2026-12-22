@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -16,10 +17,18 @@
     <nav class="navbar nav">
 
         <div class="logo">
-            <img src="VANDAL LOGO.png" alt="VANDAL Logo">
+            <a href="index.html" aria-label="VANDAL Home">
+                <img src="VANDAL LOGO.png" alt="VANDAL Logo">
+            </a>
+            <span>VANDAL</span>
         </div>
 
-        <button class="menu-toggle" onclick="toggleMenu()">
+        <button
+            class="menu-toggle"
+            type="button"
+            onclick="toggleMenu()"
+            aria-label="Toggle navigation menu"
+        >
             <span class="bars">
                 <span></span>
                 <span></span>
@@ -30,7 +39,9 @@
 
         <ul class="nav-links" id="navLinks">
             <li><a href="index.html">Home</a></li>
-            <li><a href="shop.html">Shop</a></li>
+            <li><a href="atelier.html">Atelier</a></li>
+            <li><a href="shop.html">Shop All</a></li>
+            <li><a href="about.html">About Us</a></li>
             <li><a href="contact.html" class="active">Contact</a></li>
             <li><a href="cart.html">Cart</a></li>
             <li><a href="unreleased.html">Unreleased</a></li>
@@ -58,21 +69,33 @@
 
             <div class="contact-card">
                 <h2>WhatsApp</h2>
-                <a href="https://wa.me/2349034982665" target="_blank">
+                <a
+                    href="https://wa.me/2349034982665"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
                     Chat on WhatsApp
                 </a>
             </div>
 
             <div class="contact-card">
                 <h2>Instagram</h2>
-                <a href="https://instagram.com/vandal_wears" target="_blank">
+                <a
+                    href="https://instagram.com/vandal_wears"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
                     @vandal_wears
                 </a>
             </div>
 
             <div class="contact-card">
                 <h2>TikTok</h2>
-                <a href="https://tiktok.com/@vandalwears" target="_blank">
+                <a
+                    href="https://tiktok.com/@vandalwears"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
                     @vandalwears
                 </a>
             </div>

@@ -1,3 +1,4 @@
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -46,7 +47,8 @@ export default async function handler(req, res) {
       !tx_ref ||
       expected_amount === undefined ||
       !expected_currency ||
-      !order
+      !order ||
+      typeof order !== "object"
     ) {
       return res.status(400).json({
         success: false,
@@ -86,8 +88,19 @@ export default async function handler(req, res) {
       });
     }
 
+    const items = Array.isArray(order.items)
+      ? order.items
+      : [];
+
+    if (items.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Your order contains no items."
+      });
+    }
+
     /* =========================
-       VERIFY WITH FLUTTERWAVE
+       VERIFY PAYMENT WITH FLUTTERWAVE
     ========================= */
 
     const flwResponse = await fetch(
@@ -97,7 +110,6 @@ export default async function handler(req, res) {
       {
         method: "GET",
         headers: {
-          "Content-Type": "application/json",
           Accept: "application/json",
           Authorization: `Bearer ${FLW_SECRET_KEY}`
         }
@@ -136,12 +148,10 @@ export default async function handler(req, res) {
 
     const actualCurrency = String(
       transaction.currency || ""
-    )
-      .trim()
-      .toUpperCase();
+    ).trim().toUpperCase();
 
     const verified =
-      transaction.tx_ref === tx_ref &&
+      String(transaction.tx_ref) === String(tx_ref) &&
       transaction.status === "successful" &&
       actualCurrency === expectedCurrency &&
       Number.isFinite(actualAmount) &&
@@ -155,43 +165,58 @@ export default async function handler(req, res) {
     }
 
     /* =========================
-       BUILD DATABASE ORDER
+       VALIDATE CUSTOMER DETAILS
     ========================= */
 
-    const items = Array.isArray(order.items)
-      ? order.items
-      : [];
+    const customerName = String(
+      order.customer_name || ""
+    ).trim();
 
-    const stickers =
-      order.stickers &&
-      typeof order.stickers === "object"
-        ? order.stickers
-        : [];
+    const customerEmail = String(
+      order.customer_email || ""
+    ).trim();
+
+    const customerPhone = String(
+      order.customer_phone || ""
+    ).trim();
+
+    const deliveryAddress = String(
+      order.delivery_address || ""
+    ).trim();
+
+    if (
+      !customerName ||
+      !customerEmail ||
+      !customerPhone ||
+      !deliveryAddress
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Your order details are incomplete."
+      });
+    }
+
+    /* =========================
+       BUILD VERIFIED ORDER
+    ========================= */
 
     const row = {
       order_ref: String(tx_ref),
 
       status: "Pending Production",
 
-      customer_name: String(
-        order.customer_name || ""
-      ).trim(),
-
-      customer_email: String(
-        order.customer_email || ""
-      ).trim(),
-
-      customer_phone: String(
-        order.customer_phone || ""
-      ).trim(),
-
-      delivery_address: String(
-        order.delivery_address || ""
-      ).trim(),
+      customer_name: customerName,
+      customer_email: customerEmail,
+      customer_phone: customerPhone,
+      delivery_address: deliveryAddress,
 
       items: items,
 
-      stickers: stickers,
+      stickers:
+        order.stickers &&
+        typeof order.stickers === "object"
+          ? order.stickers
+          : [],
 
       total_stickers:
         Number(order.total_stickers) || 0,
@@ -205,23 +230,20 @@ export default async function handler(req, res) {
       sticker_charge:
         Number(order.sticker_charge) || 0,
 
-      promo_code:
-        order.promo_code
-          ? String(order.promo_code)
-          : null,
+      promo_code: order.promo_code
+        ? String(order.promo_code)
+        : null,
 
       discount_amount:
         Number(order.discount_amount) || 0,
 
-      courier_name:
-        order.courier_name
-          ? String(order.courier_name)
-          : null,
+      courier_name: order.courier_name
+        ? String(order.courier_name)
+        : null,
 
-      courier_service:
-        order.courier_service
-          ? String(order.courier_service)
-          : null,
+      courier_service: order.courier_service
+        ? String(order.courier_service)
+        : null,
 
       shipping_request_token:
         order.shipping_request_token
@@ -247,83 +269,52 @@ export default async function handler(req, res) {
     };
 
     /* =========================
-       CHECK ORDER DETAILS
-    ========================= */
-
-    if (
-      !row.customer_name ||
-      !row.customer_email ||
-      !row.customer_phone ||
-      !row.delivery_address ||
-      items.length === 0
-    ) {
-      return res.status(400).json({
-        success: false,
-        message:
-          "The order details were incomplete, so the order was not saved."
-      });
-    }
-
-    /* =========================
-       SAVE TO SUPABASE
+       ATOMIC STOCK DEDUCTION
+       + SAVE ORDER IN SUPABASE
     ========================= */
 
     const dbResponse = await fetch(
-      `${SUPABASE_URL.replace(
-        /\/$/,
-        ""
-      )}/rest/v1/orders?on_conflict=flutterwave_transaction_id`,
+      `${SUPABASE_URL.replace(/\/$/, "")}/rest/v1/rpc/process_vandal_paid_order`,
       {
         method: "POST",
-
         headers: {
           apikey: SUPABASE_SECRET_KEY,
-
-          Authorization:
-            `Bearer ${SUPABASE_SECRET_KEY}`,
-
-          "Content-Type":
-            "application/json",
-
-          Prefer:
-            "resolution=ignore-duplicates,return=representation"
+          Authorization: `Bearer ${SUPABASE_SECRET_KEY}`,
+          "Content-Type": "application/json"
         },
-
-        body: JSON.stringify(row)
+        body: JSON.stringify({
+          p_order: row,
+          p_items: items
+        })
       }
     );
 
     const dbText = await dbResponse.text();
 
-    if (!dbResponse.ok) {
+    let rpcResult = null;
+
+    try {
+      rpcResult = dbText ? JSON.parse(dbText) : null;
+    } catch {
+      rpcResult = null;
+    }
+
+    if (
+      !dbResponse.ok ||
+      !rpcResult ||
+      rpcResult.success !== true
+    ) {
       console.error(
-        "Supabase order save failed:",
+        "VANDAL stock/order processing failed:",
         dbText
       );
 
-      return res.status(500).json({
+      return res.status(409).json({
         success: false,
+        payment_verified: true,
         message:
-          "Payment was verified, but the order could not be saved. Do not pay again. Contact VANDAL with your transaction reference."
+          "Payment was verified, but the order could not be completed. Do not pay again. Contact VANDAL with your transaction reference."
       });
-    }
-
-    /* =========================
-       READ SAVED ORDER
-    ========================= */
-
-    let savedOrder = null;
-
-    try {
-      const parsed = dbText
-        ? JSON.parse(dbText)
-        : [];
-
-      savedOrder = Array.isArray(parsed)
-        ? parsed[0] || null
-        : parsed;
-    } catch {
-      savedOrder = null;
     }
 
     /* =========================
@@ -333,14 +324,17 @@ export default async function handler(req, res) {
     return res.status(200).json({
       success: true,
 
-      message:
-        "Payment verified and order saved successfully.",
+      message: rpcResult.duplicate
+        ? "This payment was already processed."
+        : "Payment verified, stock updated, and order saved.",
 
       order_ref: tx_ref,
 
       saved: true,
 
-      order: savedOrder,
+      duplicate: Boolean(rpcResult.duplicate),
+
+      order: rpcResult.order || null,
 
       transaction: {
         id: transaction.id,
@@ -351,15 +345,12 @@ export default async function handler(req, res) {
       }
     });
   } catch (error) {
-    console.error(
-      "VANDAL payment/order error:",
-      error
-    );
+    console.error("VANDAL payment verification error:", error);
 
     return res.status(500).json({
       success: false,
       message:
-        "Unable to verify and save the order."
+        "Unable to complete payment verification and order processing."
     });
   }
 }

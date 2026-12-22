@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,8 +7,10 @@
 <title>CHECKOUT</title>
 <link rel="icon" href="VANDAL LOGO.png">
 <link rel="stylesheet" href="style.css">
+
 <script src="https://checkout.flutterwave.com/v3.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+
 <style>
 .promo-row{display:flex;gap:10px;margin-top:15px}
 .promo-row input{margin-top:0;flex:1;min-width:0}
@@ -38,10 +41,10 @@
 <body>
 
 <div id="vandalKeepUpPopup" role="status" aria-live="polite" aria-hidden="true">
-<button type="button" id="vandalKeepUpClose" aria-label="Close" onclick="hideVandalKeepUpPopup()">&times;</button>
-<h3>KEEP UP WITH VANDAL</h3>
-<p>Stay tapped in for upcoming drops, updates and more.</p>
-<a href="contact.html">KEEP UP &rarr;</a>
+    <button type="button" id="vandalKeepUpClose" aria-label="Close" onclick="hideVandalKeepUpPopup()">&times;</button>
+    <h3>KEEP UP WITH VANDAL</h3>
+    <p>Stay tapped in for upcoming drops, updates and more.</p>
+    <a href="contact.html">KEEP UP &rarr;</a>
 </div>
 
 <div class="checkout-page">
@@ -70,1669 +73,823 @@ order has been completed and dispatched.
 </p>
 
 <div class="shipping-box">
-<button type="button" id="getRatesBtn" onclick="getShippingRates()">GET SHIPPING RATES</button>
+    <button type="button" id="getRatesBtn" onclick="getShippingRates()">GET SHIPPING RATES</button>
+    <p id="shippingStatus">Enter your details and full delivery address, then get shipping rates.</p>
 
-<p id="shippingStatus">
-Enter your details and full delivery address,
-then get shipping rates.
-</p>
+    <select id="delivery" disabled>
+        <option value="">Select a shipping option</option>
+    </select>
 
-<select id="delivery" disabled>
-<option value="">Select a shipping option</option>
-</select>
-
-<p class="shipping-note">
-Shipping prices are live courier quotes.
-If you change your address, get fresh rates.
-</p>
+    <p class="shipping-note">
+    Shipping prices are live courier quotes.
+    If you change your address, get fresh rates.
+    </p>
 </div>
 
 <div class="promo-row">
-<input type="text" id="promoInput" placeholder="Discount code">
-<button type="button" id="promoBtn" onclick="applyPromo()">Apply</button>
+    <input type="text" id="promoInput" placeholder="Discount code">
+    <button type="button" id="promoBtn" onclick="applyPromo()">Apply</button>
 </div>
 
 <p id="promoMsg"></p>
 <h2 id="total"></h2>
-
 <button type="button" id="payBtn" onclick="payNow()">PAY NOW</button>
 
 </div>
 </div>
 
 <script src="site.js"></script>
+<script src="inventory.js"></script>
 
 <script>
-
 /* CART */
 
-let cart=JSON.parse(localStorage.getItem("cart"))||[];
-let subtotal=0;
+let cart = [];
 
-cart.forEach(function(item){
-const quantity=Number(item.quantity||item.qty||1);
-subtotal+=Number(item.price||0)*quantity;
+try {
+    const storedCart = JSON.parse(localStorage.getItem("cart"));
+    cart = Array.isArray(storedCart) ? storedCart : [];
+} catch (error) {
+    cart = [];
+}
+
+let subtotal = 0;
+
+cart.forEach(function(item) {
+    const quantity = Number(item.quantity || item.qty || 1);
+    subtotal += Number(item.price || 0) * quantity;
 });
-
 
 /* FREE / ADD-ON STICKERS */
 
-const stickerSelections=getStickerSelections();
-const totalStickerCount=getTotalStickerCount(stickerSelections);
-const stickerFee=getStickerCost(stickerSelections);
-
+const stickerSelections = getStickerSelections();
+const totalStickerCount = getTotalStickerCount(stickerSelections);
+const stickerFee = getStickerCost(stickerSelections);
 
 /* SHIPPING */
 
-const delivery=document.getElementById("delivery");
-const shippingStatus=document.getElementById("shippingStatus");
-const getRatesBtn=document.getElementById("getRatesBtn");
+const delivery = document.getElementById("delivery");
+const shippingStatus = document.getElementById("shippingStatus");
+const getRatesBtn = document.getElementById("getRatesBtn");
 
-let selectedShippingFee=0;
-let selectedCourier=null;
-let shippingRequestToken=null;
-let shippingRatesLoaded=false;
-
+let selectedShippingFee = 0;
+let selectedCourier = null;
+let shippingRequestToken = null;
+let shippingRatesLoaded = false;
 
 /* EMAILJS */
 
-try{
-emailjs.init({
-publicKey:"dkw6pg5mspRH9j2DI"
-});
-}catch(error){
-console.error("EmailJS failed to initialize:",error);
+try {
+    emailjs.init({ publicKey: "dkw6pg5mspRH9j2DI" });
+} catch (error) {
+    console.error("EmailJS failed to initialize:", error);
 }
 
-const EMAILJS_SERVICE_ID="service_s96xhps";
-const EMAILJS_TEMPLATE_ID="template_1mcnbxg";
-const SELLER_EMAIL="wearsvandal@gmail.com";
-
+const EMAILJS_SERVICE_ID = "service_s96xhps";
+const EMAILJS_TEMPLATE_ID = "template_1mcnbxg";
 
 /* PROMO CODES */
 
-const VALID_CODES={
-"2010803":0.10,
-"C3739H":0.15,
-"EMFRAO":"freeship",
-"UTOTY876":0.05
+const VALID_CODES = {
+    "2010803": 0.10,
+    "C3739H": 0.15,
+    "EMFRAO": "freeship",
+    "UTOTY876": 0.05
 };
 
-let discountRate=0;
-let freeShipping=false;
-let appliedCode=null;
+let discountRate = 0;
+let freeShipping = false;
+let appliedCode = null;
+let paymentInProgress = false;
 
+/* CURRENCY */
 
-/* SHIPPING CURRENCY CONVERSION */
+function convertShippingFromNaira(amount, currency) {
+    const ngnAmount = Number(amount) || 0;
 
-function convertShippingFromNaira(amount,currency){
+    if (currency === "NGN") return ngnAmount;
 
-const ngnAmount=Number(amount)||0;
-
-if(currency==="NGN"){
-return ngnAmount;
+    const rate = VANDAL_FX_RATES[currency] || 1;
+    return Number((ngnAmount * rate).toFixed(2));
 }
 
-const rate=VANDAL_FX_RATES[currency]||1;
+function formatCheckoutMoney(amount, currency) {
+    const number = Number(amount) || 0;
 
-return Number((ngnAmount*rate).toFixed(2));
+    if (currency === "NGN") {
+        return "₦" + Math.round(number).toLocaleString("en-NG");
+    }
 
+    return (VANDAL_CURRENCY_SYMBOLS[currency] || currency + " ") +
+        number.toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
 }
 
+/* TOTALS */
 
-/* FORMAT MONEY */
+function getCheckoutAmounts() {
+    const currency = getVandalCurrency();
 
-function formatCheckoutMoney(amount,currency){
+    const productSubtotal = currency === "NGN"
+        ? subtotal
+        : convertFromNaira(subtotal, currency);
 
-const number=Number(amount)||0;
+    const discountAmount = Number(
+        (productSubtotal * discountRate).toFixed(2)
+    );
 
-if(currency==="NGN"){
-return "₦"+Math.round(number).toLocaleString("en-NG");
+    const paidStickerCount = Math.max(0, totalStickerCount - 3);
+
+    const stickerAmount = currency === "NGN"
+        ? paidStickerCount * 200
+        : paidStickerCount * 1;
+
+    const shippingAmount = freeShipping
+        ? 0
+        : convertShippingFromNaira(selectedShippingFee, currency);
+
+    const total = Number((
+        productSubtotal +
+        stickerAmount +
+        shippingAmount -
+        discountAmount
+    ).toFixed(2));
+
+    return {
+        currency,
+        productSubtotal,
+        discountAmount,
+        stickerAmount,
+        shippingAmount,
+        total
+    };
 }
 
-return VANDAL_CURRENCY_SYMBOLS[currency]+number.toLocaleString(
-undefined,
-{
-minimumFractionDigits:2,
-maximumFractionDigits:2
-}
-);
+function updateTotal() {
+    const amounts = getCheckoutAmounts();
+    const currency = amounts.currency;
 
-}
+    let html = "Subtotal: " +
+        formatCheckoutMoney(amounts.productSubtotal, currency) + "<br>";
 
+    if (amounts.stickerAmount > 0) {
+        html += "Stickers (" + totalStickerCount + "): " +
+            formatCheckoutMoney(amounts.stickerAmount, currency) + "<br>";
+    }
 
-/* CALCULATE CHECKOUT */
+    if (amounts.discountAmount > 0) {
+        html += "Discount: -" +
+            formatCheckoutMoney(amounts.discountAmount, currency) + "<br>";
+    }
 
-function getCheckoutAmounts(){
+    html += "Shipping: " + (
+        selectedCourier
+            ? (freeShipping
+                ? "FREE"
+                : formatCheckoutMoney(amounts.shippingAmount, currency))
+            : "Not selected"
+    ) + "<br>";
 
-const currency=getVandalCurrency();
+    html += "<strong>TOTAL: " +
+        formatCheckoutMoney(amounts.total, currency) +
+        "</strong>";
 
-let productSubtotal;
-
-if(currency==="NGN"){
-productSubtotal=subtotal;
-}else{
-productSubtotal=convertFromNaira(subtotal,currency);
-}
-
-const discountAmount=Number(
-(productSubtotal*discountRate).toFixed(2)
-);
-
-
-/*
-These are ONLY the separate cart stickers.
-Paid Sticker Packs are already normal cart products,
-so their pack price is already included in productSubtotal.
-*/
-
-const paidStickerCount=Math.max(
-0,
-totalStickerCount-3
-);
-
-const stickerAmount=
-currency==="NGN"
-?paidStickerCount*200
-:paidStickerCount*1;
-
-
-const shippingAmount=
-freeShipping
-?0
-:convertShippingFromNaira(
-selectedShippingFee,
-currency
-);
-
-
-const total=Number(
-(
-productSubtotal+
-stickerAmount+
-shippingAmount-
-discountAmount
-).toFixed(2)
-);
-
-
-return{
-currency:currency,
-productSubtotal:productSubtotal,
-discountAmount:discountAmount,
-stickerAmount:stickerAmount,
-shippingAmount:shippingAmount,
-total:total
-};
-
+    document.getElementById("total").innerHTML = html;
 }
 
+window.addEventListener("vandalCurrencyChanged", updateTotal);
 
-/* APPLY PROMO */
+/* PROMO */
 
-function applyPromo(){
+function applyPromo() {
+    const input = document.getElementById("promoInput");
+    const msg = document.getElementById("promoMsg");
+    const code = input.value.trim().toUpperCase();
 
-const input=document.getElementById("promoInput");
-const msg=document.getElementById("promoMsg");
+    if (!code) {
+        msg.style.color = "#ff0000";
+        msg.innerText = "Enter a code first.";
+        return;
+    }
 
-const code=input.value.trim().toUpperCase();
+    if (!Object.prototype.hasOwnProperty.call(VALID_CODES, code)) {
+        msg.style.color = "#ff0000";
+        msg.innerText = "That code isn't valid.";
+        return;
+    }
 
-if(!code){
-msg.style.color="#ff0000";
-msg.innerText="Enter a code first.";
-return;
+    appliedCode = code;
+    const value = VALID_CODES[code];
+
+    if (value === "freeship") {
+        freeShipping = true;
+        discountRate = 0;
+        msg.style.color = "#2ecc71";
+        msg.innerText = "Free shipping applied.";
+    } else {
+        discountRate = value;
+        freeShipping = false;
+        msg.style.color = "#2ecc71";
+        msg.innerText = Math.round(value * 100) + "% off applied.";
+    }
+
+    input.disabled = true;
+    document.getElementById("promoBtn").disabled = true;
+    updateTotal();
 }
 
-if(!VALID_CODES.hasOwnProperty(code)){
-msg.style.color="#ff0000";
-msg.innerText="That code isn't valid.";
-return;
+/* SHIPPING RESET */
+
+function resetShippingRates(message) {
+    shippingRatesLoaded = false;
+    selectedShippingFee = 0;
+    selectedCourier = null;
+    shippingRequestToken = null;
+
+    delivery.innerHTML = '<option value="">Select a shipping option</option>';
+    delivery.disabled = true;
+
+    if (message) {
+        shippingStatus.style.color = "#666";
+        shippingStatus.innerText = message;
+    }
+
+    updateTotal();
 }
 
-appliedCode=code;
-
-const value=VALID_CODES[code];
-
-if(value==="freeship"){
-
-freeShipping=true;
-discountRate=0;
-
-msg.style.color="#2ecc71";
-msg.innerText="Free shipping applied.";
-
-}else{
-
-discountRate=value;
-freeShipping=false;
-
-msg.style.color="#2ecc71";
-msg.innerText=Math.round(value*100)+"% off applied.";
-
-}
-
-input.disabled=true;
-document.getElementById("promoBtn").disabled=true;
-
-updateTotal();
-
-}
-
-
-/* DISPLAY TOTAL */
-
-function updateTotal(){
-
-const amounts=getCheckoutAmounts();
-const currency=amounts.currency;
-
-let html=
-"Subtotal: "+
-formatCheckoutMoney(
-amounts.productSubtotal,
-currency
-)+
-"<br>";
-
-
-if(amounts.stickerAmount>0){
-
-html+=
-"Stickers ("+
-totalStickerCount+
-"): "+
-formatCheckoutMoney(
-amounts.stickerAmount,
-currency
-)+
-"<br>";
-
-}
-
-
-if(amounts.discountAmount>0){
-
-html+=
-"Discount: -"+
-formatCheckoutMoney(
-amounts.discountAmount,
-currency
-)+
-"<br>";
-
-}
-
-
-if(selectedCourier){
-
-html+=
-"Shipping: "+
-(
-freeShipping
-?"FREE"
-:formatCheckoutMoney(
-amounts.shippingAmount,
-currency
-)
-)+
-"<br>";
-
-}else{
-
-html+="Shipping: Not selected<br>";
-
-}
-
-
-html+=
-"<strong>TOTAL: "+
-formatCheckoutMoney(
-amounts.total,
-currency
-)+
-"</strong>";
-
-
-document.getElementById("total").innerHTML=html;
-
-}
-
-
-/* CURRENCY CHANGE */
-
-window.addEventListener(
-"vandalCurrencyChanged",
-function(){
-updateTotal();
-}
-);
-
-
-/* RESET SHIPPING */
-
-function resetShippingRates(message){
-
-shippingRatesLoaded=false;
-selectedShippingFee=0;
-selectedCourier=null;
-shippingRequestToken=null;
-
-delivery.innerHTML=
-'<option value="">Select a shipping option</option>';
-
-delivery.disabled=true;
-
-if(message){
-shippingStatus.style.color="#666";
-shippingStatus.innerText=message;
-}
-
-updateTotal();
-
-}
-
-
-/* DETAILS CHANGED */
-
-[
-"firstName",
-"lastName",
-"email",
-"phone",
-"address"
-].forEach(function(id){
-
-document
-.getElementById(id)
-.addEventListener(
-"input",
-function(){
-
-if(
-shippingRatesLoaded||
-selectedCourier
-){
-resetShippingRates(
-"Details changed. Get fresh shipping rates."
-);
-}
-
-}
-);
-
+["firstName", "lastName", "email", "phone", "address"].forEach(function(id) {
+    document.getElementById(id).addEventListener("input", function() {
+        if (shippingRatesLoaded || selectedCourier) {
+            resetShippingRates("Details changed. Get fresh shipping rates.");
+        }
+    });
 });
 
+/* SHIPPING RATES */
 
-/* GET SHIPPING RATES */
+async function getShippingRates() {
+    if (!cart.length) {
+        showToast("Your cart is empty.", "error");
+        return;
+    }
 
-async function getShippingRates(){
+    const firstName = document.getElementById("firstName").value.trim();
+    const lastName = document.getElementById("lastName").value.trim();
+    const email = document.getElementById("email").value.trim();
+    const phone = document.getElementById("phone").value.trim();
+    const address = document.getElementById("address").value.trim();
 
-if(cart.length===0){
-showToast(
-"Your cart is empty.",
-"error"
-);
-return;
+    if (!firstName || !lastName || !email || !phone || !address) {
+        showToast("Fill in your name, email, phone and full delivery address first.", "error");
+        return;
+    }
+
+    resetShippingRates();
+
+    getRatesBtn.disabled = true;
+    getRatesBtn.innerText = "GETTING RATES...";
+    shippingStatus.style.color = "#666";
+    shippingStatus.innerText = "Checking your address and available couriers...";
+
+    try {
+        const response = await fetch("/api/shipping", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                name: firstName + " " + lastName,
+                email,
+                phone,
+                address,
+                cart
+            })
+        });
+
+        const responseText = await response.text();
+        let data;
+
+        try {
+            data = JSON.parse(responseText);
+        } catch (error) {
+            throw new Error("Shipping service returned an invalid response.");
+        }
+
+        if (!response.ok || !data.success) {
+            throw new Error(
+                data.message ||
+                data.shipbubble?.message ||
+                "Unable to retrieve shipping rates."
+            );
+        }
+
+        if (!Array.isArray(data.couriers) || data.couriers.length === 0) {
+            throw new Error("No courier is currently available for this address.");
+        }
+
+        shippingRequestToken = data.request_token || null;
+        delivery.innerHTML = '<option value="">Choose a courier</option>';
+
+        data.couriers.forEach(function(courier, index) {
+            const fee = Number(courier.total);
+            if (!Number.isFinite(fee)) return;
+
+            const option = document.createElement("option");
+            option.value = String(index);
+            option.dataset.fee = String(fee);
+            option.dataset.name = courier.courier_name || "Courier";
+            option.dataset.service = courier.service_type || courier.service_code || "";
+
+            let label = (courier.courier_name || "Courier") + " — " +
+                formatCheckoutMoney(
+                    convertShippingFromNaira(fee, getVandalCurrency()),
+                    getVandalCurrency()
+                );
+
+            if (courier.delivery_eta) label += " — " + courier.delivery_eta;
+
+            option.textContent = label;
+            delivery.appendChild(option);
+        });
+
+        if (delivery.options.length <= 1) {
+            throw new Error("No usable courier prices were returned.");
+        }
+
+        shippingRatesLoaded = true;
+        delivery.disabled = false;
+        shippingStatus.style.color = "#2ecc71";
+        shippingStatus.innerText = "Shipping rates found. Choose a courier below.";
+
+    } catch (error) {
+        resetShippingRates();
+        shippingStatus.style.color = "#ff0000";
+        shippingStatus.innerText = error.message;
+        showToast(error.message, "error");
+        console.error("Shipping error:", error);
+    } finally {
+        getRatesBtn.disabled = false;
+        getRatesBtn.innerText = "GET SHIPPING RATES";
+    }
 }
 
-
-const firstName=
-document.getElementById("firstName").value.trim();
-
-const lastName=
-document.getElementById("lastName").value.trim();
-
-const email=
-document.getElementById("email").value.trim();
-
-const phone=
-document.getElementById("phone").value.trim();
-
-const address=
-document.getElementById("address").value.trim();
-
-
-if(
-!firstName||
-!lastName||
-!email||
-!phone||
-!address
-){
-
-showToast(
-"Fill in your name, email, phone and full delivery address first.",
-"error"
-);
-
-return;
-
-}
-
-
-resetShippingRates();
-
-getRatesBtn.disabled=true;
-getRatesBtn.innerText="GETTING RATES...";
-
-shippingStatus.style.color="#666";
-
-shippingStatus.innerText=
-"Checking your address and available couriers...";
-
-
-try{
-
-const response=await fetch(
-"/api/shipping",
-{
-method:"POST",
-
-headers:{
-"Content-Type":"application/json"
-},
-
-body:JSON.stringify({
-name:firstName+" "+lastName,
-email:email,
-phone:phone,
-address:address,
-cart:cart
-})
-}
-);
-
-
-const responseText=await response.text();
-
-let data;
-
-try{
-
-data=JSON.parse(responseText);
-
-}catch(error){
-
-console.error(
-"Shipping API returned non-JSON:",
-responseText
-);
-
-throw new Error(
-"Shipping service returned an invalid response. Please try again."
-);
-
-}
-
-
-if(
-!response.ok||
-!data.success
-){
-
-throw new Error(
-data.message||
-data.shipbubble?.message||
-"Unable to retrieve shipping rates."
-);
-
-}
-
-
-if(
-!Array.isArray(data.couriers)||
-data.couriers.length===0
-){
-
-throw new Error(
-"No courier is currently available for this address."
-);
-
-}
-
-
-shippingRequestToken=
-data.request_token||
-null;
-
-
-delivery.innerHTML=
-'<option value="">Choose a courier</option>';
-
-
-data.couriers.forEach(
-function(courier,index){
-
-const fee=Number(courier.total);
-
-if(!Number.isFinite(fee)){
-return;
-}
-
-
-const option=document.createElement("option");
-
-option.value=String(index);
-option.dataset.fee=String(fee);
-
-option.dataset.name=
-courier.courier_name||
-"Courier";
-
-option.dataset.service=
-courier.service_type||
-courier.service_code||
-"";
-
-
-let label=
-(
-courier.courier_name||
-"Courier"
-)+
-" — "+
-formatCheckoutMoney(
-convertShippingFromNaira(
-fee,
-getVandalCurrency()
-),
-getVandalCurrency()
-);
-
-
-if(courier.delivery_eta){
-
-label+=
-" — "+
-courier.delivery_eta;
-
-}
-
-
-option.textContent=label;
-
-delivery.appendChild(option);
-
-}
-);
-
-
-if(delivery.options.length<=1){
-
-throw new Error(
-"No usable courier prices were returned."
-);
-
-}
-
-
-shippingRatesLoaded=true;
-delivery.disabled=false;
-
-shippingStatus.style.color="#2ecc71";
-
-shippingStatus.innerText=
-"Shipping rates found. Choose a courier below.";
-
-
-}catch(error){
-
-resetShippingRates();
-
-shippingStatus.style.color="#ff0000";
-shippingStatus.innerText=error.message;
-
-showToast(
-error.message,
-"error"
-);
-
-console.error(
-"Shipping error:",
-error
-);
-
-}finally{
-
-getRatesBtn.disabled=false;
-getRatesBtn.innerText="GET SHIPPING RATES";
-
-}
-
-}
-
-
-/* SELECT COURIER */
-
-delivery.addEventListener(
-"change",
-function(){
-
-const option=
-delivery.options[
-delivery.selectedIndex
-];
-
-
-if(
-!delivery.value||
-!option
-){
-
-selectedShippingFee=0;
-selectedCourier=null;
-
-updateTotal();
-
-return;
-
-}
-
-
-selectedShippingFee=
-Number(
-option.dataset.fee||
-0
-);
-
-
-selectedCourier={
-name:
-option.dataset.name||
-"Courier",
-
-service:
-option.dataset.service||
-"",
-
-fee:selectedShippingFee
-};
-
-
-updateTotal();
-
-}
-);
-
-
-/* FREE / ADD-ON STICKER ORDER DATA */
-
-function buildStickerOrderData(){
-
-const selections=
-stickerSelections||
-{};
-
-let variants=[];
-
-
-try{
-
-if(
-typeof getStickerVariants===
-"function"
-){
-
-variants=
-getStickerVariants()||
-[];
-
-}
-
-}catch(error){
-
-console.error(
-"Could not load sticker names:",
-error
-);
-
-}
-
-
-const stickerData=[];
-
-
-Object.keys(selections).forEach(
-function(key){
-
-const quantity=
-Number(
-selections[key]
-)||
-0;
-
-
-if(quantity<=0){
-return;
-}
-
-
-let name=key;
-
-
-if(Array.isArray(variants)){
-
-const matchingVariant=
-variants.find(
-function(variant){
-
-return(
-String(
-variant.key||
-variant.id||
-variant.value||
-""
-)===
-String(key)
-);
-
-}
-);
-
-
-if(matchingVariant){
-
-name=
-matchingVariant.label||
-matchingVariant.name||
-matchingVariant.title||
-key;
-
-}
-
-}
-
-
-stickerData.push({
-key:key,
-name:name,
-quantity:quantity
+delivery.addEventListener("change", function() {
+    const option = delivery.options[delivery.selectedIndex];
+
+    if (!delivery.value || !option) {
+        selectedShippingFee = 0;
+        selectedCourier = null;
+        updateTotal();
+        return;
+    }
+
+    selectedShippingFee = Number(option.dataset.fee || 0);
+
+    selectedCourier = {
+        name: option.dataset.name || "Courier",
+        service: option.dataset.service || "",
+        fee: selectedShippingFee
+    };
+
+    updateTotal();
 });
 
-}
-);
+/* SHARED STOCK CHECK */
 
+async function validateVandalCartStock() {
+    if (typeof loadVandalInventory !== "function") {
+        return {
+            valid: false,
+            message: "Inventory system failed to load. Please reload the page."
+        };
+    }
 
-return stickerData;
+    const loaded = await loadVandalInventory();
 
-}
+    if (!loaded || !window.vandalInventoryLoaded) {
+        return {
+            valid: false,
+            message: "Stock could not be checked. Please reload and try again."
+        };
+    }
 
+    const requested = new Map();
 
-/* KEEP UP WITH VANDAL */
+    for (const item of cart) {
+        const name = String(item.name || "").trim();
+        const colorFile = String(item.image || "").trim();
+        const quantity = Number(item.quantity || item.qty || 1);
 
-let vandalKeepUpTimer=null;
+        if (!name || !colorFile || !Number.isInteger(quantity) || quantity < 1) {
+            return {
+                valid: false,
+                message: "A cart item has invalid details. Please remove it and add it again."
+            };
+        }
 
+        const key = JSON.stringify([name, colorFile]);
 
-function showVandalKeepUpPopup(){
+        if (requested.has(key)) {
+            requested.get(key).quantity += quantity;
+        } else {
+            requested.set(key, {
+                name,
+                colorFile,
+                quantity
+            });
+        }
+    }
 
-const popup=
-document.getElementById(
-"vandalKeepUpPopup"
-);
+    for (const item of requested.values()) {
+        const available = getVandalStock(
+            item.name,
+            item.colorFile,
+            "ALL"
+        );
 
-if(!popup){
-return;
-}
+        if (item.quantity > available) {
+            return {
+                valid: false,
+                message: item.name + " has only " + available +
+                    " available in this colour. Please update your cart."
+            };
+        }
+    }
 
-if(vandalKeepUpTimer){
-clearTimeout(
-vandalKeepUpTimer
-);
-}
-
-popup.classList.add("show");
-
-popup.setAttribute(
-"aria-hidden",
-"false"
-);
-
-vandalKeepUpTimer=
-setTimeout(
-hideVandalKeepUpPopup,
-7000
-);
-
-}
-
-
-function hideVandalKeepUpPopup(){
-
-const popup=
-document.getElementById(
-"vandalKeepUpPopup"
-);
-
-if(!popup){
-return;
-}
-
-popup.classList.remove("show");
-
-popup.setAttribute(
-"aria-hidden",
-"true"
-);
-
-if(vandalKeepUpTimer){
-
-clearTimeout(
-vandalKeepUpTimer
-);
-
-vandalKeepUpTimer=null;
-
+    return { valid: true };
 }
 
+/* STICKER ORDER DATA */
+
+function buildStickerOrderData() {
+    const selections = stickerSelections || {};
+    let variants = [];
+
+    try {
+        if (typeof getStickerVariants === "function") {
+            variants = getStickerVariants() || [];
+        }
+    } catch (error) {
+        console.error("Could not load sticker names:", error);
+    }
+
+    const stickerData = [];
+
+    Object.keys(selections).forEach(function(key) {
+        const quantity = Number(selections[key]) || 0;
+        if (quantity <= 0) return;
+
+        let name = key;
+
+        const matchingVariant = Array.isArray(variants)
+            ? variants.find(function(variant) {
+                return String(
+                    variant.key || variant.id || variant.value || ""
+                ) === String(key);
+            })
+            : null;
+
+        if (matchingVariant) {
+            name = matchingVariant.label ||
+                matchingVariant.name ||
+                matchingVariant.title ||
+                key;
+        }
+
+        stickerData.push({ key, name, quantity });
+    });
+
+    return stickerData;
 }
 
+/* KEEP UP POPUP */
+
+let vandalKeepUpTimer = null;
+
+function showVandalKeepUpPopup() {
+    const popup = document.getElementById("vandalKeepUpPopup");
+    if (!popup) return;
+
+    if (vandalKeepUpTimer) clearTimeout(vandalKeepUpTimer);
+
+    popup.classList.add("show");
+    popup.setAttribute("aria-hidden", "false");
+
+    vandalKeepUpTimer = setTimeout(hideVandalKeepUpPopup, 7000);
+}
+
+function hideVandalKeepUpPopup() {
+    const popup = document.getElementById("vandalKeepUpPopup");
+    if (!popup) return;
+
+    popup.classList.remove("show");
+    popup.setAttribute("aria-hidden", "true");
+
+    if (vandalKeepUpTimer) {
+        clearTimeout(vandalKeepUpTimer);
+        vandalKeepUpTimer = null;
+    }
+}
 
 /* SUCCESS PAGE */
 
-function showConfirmation(
-orderRef,
-transactionId
-){
+function showConfirmation(orderRef, transactionId) {
+    const box = document.querySelector(".checkout-box");
 
-const box=
-document.querySelector(
-".checkout-box"
-);
-
-
-box.innerHTML=`
-
-<h1>
-PAYMENT SUCCESSFUL
-</h1>
-
-<p
-style="
-color:#666;
-margin-top:10px;
-"
->
-Thanks for your order!
-Your payment has been verified
-and your order has been received.
-</p>
-
-<p
-style="
-color:#666;
-font-size:13px;
-line-height:1.5;
-"
->
-Your VANDAL order is made to order.
-Courier delivery time begins after
-production is complete and your order
-has been dispatched.
-</p>
-
-<div class="confirm-block">
-
-<p>
-Order Reference
-</p>
-
-<h2>
-${orderRef}
-</h2>
-
-</div>
-
-<div class="confirm-block">
-
-<p>
-Transaction ID
-</p>
-
-<h2>
-${transactionId}
-</h2>
-
-</div>
-
-<p
-style="
-color:#999;
-font-size:13px;
-margin-top:14px;
-"
->
-Save this reference number
-for any order enquiries.
-</p>
-
-<a
-href="index.html"
-style="display:block;"
->
-
-<button
-type="button"
-style="margin-top:20px;"
->
-BACK TO HOME
-</button>
-
-</a>
-
-`;
-
+    box.innerHTML = `
+        <h1>PAYMENT SUCCESSFUL</h1>
+        <p style="color:#666;margin-top:10px;">
+            Thanks for your order! Your payment has been verified
+            and your order has been received.
+        </p>
+        <p style="color:#666;font-size:13px;line-height:1.5;">
+            Your VANDAL order is made to order. Courier delivery time
+            begins after production is complete and your order has been dispatched.
+        </p>
+        <div class="confirm-block">
+            <p>Order Reference</p>
+            <h2>${orderRef}</h2>
+        </div>
+        <div class="confirm-block">
+            <p>Transaction ID</p>
+            <h2>${transactionId}</h2>
+        </div>
+        <p style="color:#999;font-size:13px;margin-top:14px;">
+            Save this reference number for any order enquiries.
+        </p>
+        <a href="index.html" style="display:block;">
+            <button type="button" style="margin-top:20px;">BACK TO HOME</button>
+        </a>
+    `;
 }
-
 
 /* PAY NOW */
 
-function payNow(){
+async function payNow() {
+    if (paymentInProgress) return;
 
-if(cart.length===0){
+    if (!cart.length) {
+        showToast("Your cart is empty.", "error");
+        return;
+    }
 
-showToast(
-"Your cart is empty.",
-"error"
-);
+    const firstName = document.getElementById("firstName").value.trim();
+    const lastName = document.getElementById("lastName").value.trim();
+    const email = document.getElementById("email").value.trim();
+    const phone = document.getElementById("phone").value.trim();
+    const address = document.getElementById("address").value.trim();
 
-return;
+    if (!firstName || !lastName || !email || !phone || !address) {
+        showToast("Please fill in all fields before paying.", "error");
+        return;
+    }
 
+    if (!shippingRatesLoaded || !selectedCourier || !delivery.value) {
+        showToast("Get shipping rates and choose a courier before paying.", "error");
+        return;
+    }
+
+    if (typeof FlutterwaveCheckout === "undefined") {
+        showToast("Payment system failed to load. Check your connection and reload the page.", "error");
+        return;
+    }
+
+    const payBtn = document.getElementById("payBtn");
+    paymentInProgress = true;
+    payBtn.disabled = true;
+    payBtn.innerText = "CHECKING STOCK...";
+
+    try {
+        const stockCheck = await validateVandalCartStock();
+
+        if (!stockCheck.valid) {
+            showToast(stockCheck.message, "error");
+            return;
+        }
+
+        const amounts = getCheckoutAmounts();
+        const currency = amounts.currency;
+        const total = amounts.total;
+
+        if (!Number.isFinite(total) || total <= 0) {
+            showToast("Invalid order total.", "error");
+            return;
+        }
+
+        const orderRef = "VANDAL-" + Date.now();
+
+        const deliveryLabel = selectedCourier.name +
+            (selectedCourier.service ? " - " + selectedCourier.service : "") +
+            " (" + (
+                freeShipping
+                    ? "FREE"
+                    : formatCheckoutMoney(amounts.shippingAmount, currency)
+            ) + ")";
+
+        const paidStickerCount = Math.max(0, totalStickerCount - 3);
+        const freeStickerCount = Math.min(3, totalStickerCount);
+        const stickerOrderData = buildStickerOrderData();
+
+        const orderData = {
+            customer_name: firstName + " " + lastName,
+            customer_email: email,
+            customer_phone: phone,
+            delivery_address: address,
+            items: cart,
+            stickers: stickerOrderData,
+            total_stickers: totalStickerCount,
+            free_stickers: freeStickerCount,
+            paid_stickers: paidStickerCount,
+            sticker_charge: amounts.stickerAmount,
+            promo_code: appliedCode || null,
+            discount_amount: amounts.discountAmount,
+            courier_name: selectedCourier.name,
+            courier_service: selectedCourier.service || null,
+            shipping_request_token: shippingRequestToken || null,
+            shipping_fee_ngn: selectedShippingFee,
+            shipping_fee_charged: amounts.shippingAmount,
+            currency,
+            amount: total,
+            made_to_order: true
+        };
+
+        payBtn.innerText = "OPENING PAYMENT...";
+
+        FlutterwaveCheckout({
+            public_key: "FLWPUBK-3b34799c31afa84f90876a8a55afa1f0-X",
+            tx_ref: orderRef,
+            amount: total,
+            currency,
+            payment_options: currency === "NGN"
+                ? "card, banktransfer, ussd"
+                : "card",
+
+            customer: {
+                email,
+                phone_number: phone,
+                name: firstName + " " + lastName
+            },
+
+            meta: {
+                address,
+                delivery_option: deliveryLabel,
+                shipping_request_token: shippingRequestToken || "none",
+                shipping_fee_quoted_ngn: selectedShippingFee,
+                shipping_fee_charged: amounts.shippingAmount,
+                payment_currency: currency,
+                promo_code: appliedCode || "none",
+                discount_amount: amounts.discountAmount,
+                stickers: JSON.stringify(stickerOrderData),
+                sticker_fee: amounts.stickerAmount,
+                cart: JSON.stringify(cart),
+                made_to_order: "yes"
+            },
+
+            customizations: {
+                title: "VANDAL",
+                description: "Payment for VANDAL order",
+                logo: "VANDAL LOGO.png"
+            },
+
+            callback: async function(response) {
+                if (response.status !== "successful" || !response.transaction_id) {
+                    showToast("Payment was not completed. Please try again.", "error");
+                    paymentInProgress = false;
+                    payBtn.disabled = false;
+                    payBtn.innerText = "PAY NOW";
+                    return;
+                }
+
+                showToast(
+                    "Payment received. Verifying and saving your order...",
+                    "success"
+                );
+
+                try {
+                    const verifyResponse = await fetch("/api/verify-payment", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            transaction_id: response.transaction_id,
+                            tx_ref: orderRef,
+                            expected_amount: total,
+                            expected_currency: currency,
+                            order: orderData
+                        })
+                    });
+
+                    const verifyText = await verifyResponse.text();
+                    let verifyData;
+
+                    try {
+                        verifyData = JSON.parse(verifyText);
+                    } catch (error) {
+                        throw new Error("Payment verification service returned an invalid response.");
+                    }
+
+                    if (!verifyResponse.ok || !verifyData.success) {
+                        throw new Error(
+                            verifyData.message ||
+                            "Payment could not be verified and saved."
+                        );
+                    }
+
+                    const orderSummary = cart.map(function(item) {
+                        const qty = Number(item.quantity || item.qty || 1);
+                        let line = item.name;
+
+                        if (item.isStickerPack) {
+                            line += " — " + (item.packSize || "") +
+                                " STICKERS — " +
+                                (item.packMode === "pick" ? "PICK MY STICKERS" : "RANDOMISED");
+
+                            if (item.packMode === "pick" && Array.isArray(item.packStickers)) {
+                                line += "\n" + item.packStickers.map(function(sticker) {
+                                    return "  • " +
+                                        (sticker.name || sticker.key || "Sticker") +
+                                        " x" + (Number(sticker.quantity) || 0);
+                                }).join("\n");
+                            }
+                        }
+
+                        const details = [];
+                        if (item.color) details.push(item.color);
+                        if (item.size) details.push(item.size);
+                        if (item.height) details.push(item.height);
+
+                        if (details.length) line += " (" + details.join(", ") + ")";
+                        if (qty > 1) line += " x" + qty;
+
+                        return line;
+                    }).join("\n");
+
+                    const stickerSummary = stickerOrderData.length
+                        ? stickerOrderData.map(function(sticker) {
+                            return (sticker.name || sticker.key || "Sticker") +
+                                " x" + (Number(sticker.quantity) || 0);
+                        }).join("\n")
+                        : "No stickers selected";
+
+                    try {
+                        await emailjs.send(
+                            EMAILJS_SERVICE_ID,
+                            EMAILJS_TEMPLATE_ID,
+                            {
+                                customer_name: firstName + " " + lastName,
+                                customer_email: email,
+                                customer_phone: phone,
+                                order_ref: orderRef,
+                                transaction_id: response.transaction_id,
+                                order_items: orderSummary,
+                                stickers: stickerSummary,
+                                order_total: formatCheckoutMoney(total, currency),
+                                delivery_option: deliveryLabel,
+                                address
+                            }
+                        );
+                    } catch (error) {
+                        console.error("Seller email failed:", error);
+                    }
+
+                    localStorage.removeItem("cart");
+                    localStorage.removeItem("vandalStickers");
+
+                    showConfirmation(orderRef, response.transaction_id);
+                    showVandalKeepUpPopup();
+
+                } catch (error) {
+                    console.error("Payment verification/order save failed:", error);
+                    showToast(
+                        error.message ||
+                        "Your payment may have been received, but your order could not be confirmed. Do not pay again. Contact VANDAL with your transaction reference.",
+                        "error"
+                    );
+                } finally {
+                    paymentInProgress = false;
+                    payBtn.disabled = false;
+                    payBtn.innerText = "PAY NOW";
+                }
+            },
+
+            onclose: function() {
+                paymentInProgress = false;
+                payBtn.disabled = false;
+                payBtn.innerText = "PAY NOW";
+            }
+        });
+
+    } catch (error) {
+        console.error("Checkout error:", error);
+        showToast("Something went wrong while checking stock. Please try again.", "error");
+        paymentInProgress = false;
+        payBtn.disabled = false;
+        payBtn.innerText = "PAY NOW";
+    }
 }
-
-
-const firstName=
-document.getElementById("firstName").value.trim();
-
-const lastName=
-document.getElementById("lastName").value.trim();
-
-const email=
-document.getElementById("email").value.trim();
-
-const phone=
-document.getElementById("phone").value.trim();
-
-const address=
-document.getElementById("address").value.trim();
-
-
-if(
-!firstName||
-!lastName||
-!email||
-!phone||
-!address
-){
-
-showToast(
-"Please fill in all fields before paying.",
-"error"
-);
-
-return;
-
-}
-
-
-if(
-!shippingRatesLoaded||
-!selectedCourier||
-!delivery.value
-){
-
-showToast(
-"Get shipping rates and choose a courier before paying.",
-"error"
-);
-
-return;
-
-}
-
-
-if(
-typeof FlutterwaveCheckout===
-"undefined"
-){
-
-showToast(
-"Payment system failed to load. Check your connection and reload the page.",
-"error"
-);
-
-return;
-
-}
-
-
-const amounts=getCheckoutAmounts();
-
-const currency=amounts.currency;
-const total=amounts.total;
-
-
-if(
-!Number.isFinite(total)||
-total<=0
-){
-
-showToast(
-"Invalid order total.",
-"error"
-);
-
-return;
-
-}
-
-
-const orderRef=
-"VANDAL-"+
-Date.now();
-
-
-const deliveryLabel=
-selectedCourier.name+
-(
-selectedCourier.service
-?" - "+selectedCourier.service
-:""
-)+
-" ("+
-(
-freeShipping
-?"FREE"
-:formatCheckoutMoney(
-amounts.shippingAmount,
-currency
-)
-)+
-")";
-
-
-/* PREPARE ORDER FOR DATABASE */
-
-const paidStickerCount=
-Math.max(
-0,
-totalStickerCount-3
-);
-
-const freeStickerCount=
-Math.min(
-3,
-totalStickerCount
-);
-
-const stickerOrderData=
-buildStickerOrderData();
-
-
-const orderData={
-
-customer_name:
-firstName+" "+lastName,
-
-customer_email:
-email,
-
-customer_phone:
-phone,
-
-delivery_address:
-address,
-
-/*
-This includes the paid Sticker Pack data too:
-isStickerPack,
-packSize,
-packMode,
-packStickers.
-*/
-items:
-cart,
-
-/*
-These are the separate free/add-on
-stickers selected from the cart.
-*/
-stickers:
-stickerOrderData,
-
-total_stickers:
-totalStickerCount,
-
-free_stickers:
-freeStickerCount,
-
-paid_stickers:
-paidStickerCount,
-
-sticker_charge:
-amounts.stickerAmount,
-
-promo_code:
-appliedCode||
-null,
-
-discount_amount:
-amounts.discountAmount,
-
-courier_name:
-selectedCourier.name,
-
-courier_service:
-selectedCourier.service||
-null,
-
-shipping_request_token:
-shippingRequestToken||
-null,
-
-shipping_fee_ngn:
-selectedShippingFee,
-
-shipping_fee_charged:
-amounts.shippingAmount,
-
-currency:
-currency,
-
-amount:
-total,
-
-made_to_order:
-true
-
-};
-
-
-/* OPEN FLUTTERWAVE */
-
-FlutterwaveCheckout({
-
-public_key:
-"FLWPUBK-3b34799c31afa84f90876a8a55afa1f0-X",
-
-tx_ref:
-orderRef,
-
-amount:
-total,
-
-currency:
-currency,
-
-payment_options:
-currency==="NGN"
-?"card, banktransfer, ussd"
-:"card",
-
-
-customer:{
-
-email:
-email,
-
-phone_number:
-phone,
-
-name:
-firstName+" "+lastName
-
-},
-
-
-meta:{
-
-address:
-address,
-
-delivery_option:
-deliveryLabel,
-
-shipping_request_token:
-shippingRequestToken||
-"none",
-
-shipping_fee_quoted_ngn:
-selectedShippingFee,
-
-shipping_fee_charged:
-amounts.shippingAmount,
-
-payment_currency:
-currency,
-
-promo_code:
-appliedCode||
-"none",
-
-discount_amount:
-amounts.discountAmount,
-
-/*
-Free/add-on cart stickers.
-*/
-stickers:
-JSON.stringify(
-stickerOrderData
-),
-
-sticker_fee:
-amounts.stickerAmount,
-
-/*
-The paid Sticker Pack is contained here
-as a normal cart product.
-*/
-cart:
-JSON.stringify(
-cart
-),
-
-made_to_order:
-"yes"
-
-},
-
-
-customizations:{
-
-title:
-"VANDAL",
-
-description:
-"Payment for VANDAL order",
-
-logo:
-"VANDAL LOGO.png"
-
-},
-
-
-callback:
-async function(response){
-
-
-if(
-response.status!=="successful"||
-!response.transaction_id
-){
-
-showToast(
-"Payment was not completed. Please try again.",
-"error"
-);
-
-return;
-
-}
-
-
-showToast(
-"Payment received. Verifying and saving your order...",
-"success"
-);
-
-
-try{
-
-
-/* VERIFY + SAVE ORDER */
-
-const verifyResponse=
-await fetch(
-"/api/verify-payment",
-{
-
-method:"POST",
-
-headers:{
-"Content-Type":"application/json"
-},
-
-body:
-JSON.stringify({
-
-transaction_id:
-response.transaction_id,
-
-tx_ref:
-orderRef,
-
-expected_amount:
-total,
-
-expected_currency:
-currency,
-
-order:
-orderData
-
-})
-
-}
-);
-
-
-const verifyText=
-await verifyResponse.text();
-
-let verifyData;
-
-
-try{
-
-verifyData=
-JSON.parse(
-verifyText
-);
-
-}catch(error){
-
-console.error(
-"Verification returned non-JSON:",
-verifyText
-);
-
-throw new Error(
-"Payment verification service returned an invalid response."
-);
-
-}
-
-
-if(
-!verifyResponse.ok||
-!verifyData.success
-){
-
-throw new Error(
-verifyData.message||
-"Payment could not be verified and saved."
-);
-
-}
-
-
-/* BUILD EMAIL ORDER SUMMARY */
-
-const orderSummary=
-cart
-.map(
-function(item){
-
-const qty=
-Number(
-item.quantity||
-item.qty||
-1
-);
-
-let line=
-item.name;
-
-
-/* PAID STICKER PACK DETAILS */
-
-if(item.isStickerPack){
-
-line+=
-" — "+
-(item.packSize||"")+
-" STICKERS — "+
-(
-item.packMode==="pick"
-?"PICK MY STICKERS"
-:"RANDOMISED"
-);
-
-
-if(
-item.packMode==="pick"&&
-Array.isArray(
-item.packStickers
-)&&
-item.packStickers.length>0
-){
-
-line+="\n";
-
-line+=
-item.packStickers
-.map(
-function(sticker){
-
-return(
-"  • "+
-(
-sticker.name||
-sticker.key||
-"Sticker"
-)+
-" x"+
-(
-Number(
-sticker.quantity
-)||
-0
-)
-);
-
-}
-)
-.join("\n");
-
-}
-
-}
-
-
-/* NORMAL CLOTHING DETAILS */
-
-if(
-item.color||
-item.size||
-item.height
-){
-
-const details=[];
-
-if(item.color){
-details.push(
-item.color
-);
-}
-
-if(item.size){
-details.push(
-item.size
-);
-}
-
-if(item.height){
-details.push(
-item.height
-);
-}
-
-line+=
-" ("+
-details.join(", ")+
-")";
-
-}
-
-
-if(qty>1){
-
-line+=
-" x"+
-qty;
-
-}
-
-
-return line;
-
-}
-)
-.join("\n");
-
-
-/* BUILD FREE / ADD-ON STICKER EMAIL SUMMARY */
-
-const stickerSummary=
-stickerOrderData.length>0
-?
-stickerOrderData
-.map(
-function(sticker){
-
-return(
-(
-sticker.name||
-sticker.key||
-"Sticker"
-)+
-" x"+
-(
-Number(
-sticker.quantity
-)||
-0
-)
-);
-
-}
-)
-.join("\n")
-:
-"No stickers selected";
-
-
-/* SELLER EMAIL */
-
-try{
-
-await emailjs.send(
-
-EMAILJS_SERVICE_ID,
-
-EMAILJS_TEMPLATE_ID,
-
-{
-
-customer_name:
-firstName+" "+lastName,
-
-customer_email:
-email,
-
-customer_phone:
-phone,
-
-order_ref:
-orderRef,
-
-transaction_id:
-response.transaction_id,
-
-/*
-Paid Sticker Pack details appear
-inside order_items.
-*/
-order_items:
-orderSummary,
-
-/*
-The separate cart sticker choices
-appear here.
-*/
-stickers:
-stickerSummary,
-
-order_total:
-formatCheckoutMoney(
-total,
-currency
-),
-
-delivery_option:
-deliveryLabel,
-
-address:
-address
-
-}
-
-);
-
-}catch(error){
-
-console.error(
-"Seller email failed:",
-error
-);
-
-}
-
-
-/* CLEAR CART ONLY AFTER PAYMENT VERIFIED + ORDER SAVED */
-
-localStorage.removeItem(
-"cart"
-);
-
-localStorage.removeItem(
-"vandalStickers"
-);
-
-
-/* SUCCESS */
-
-showConfirmation(
-orderRef,
-response.transaction_id
-);
-
-showVandalKeepUpPopup();
-
-
-}catch(error){
-
-console.error(
-"Payment verification/order save failed:",
-error
-);
-
-showToast(
-error.message||
-"Your payment may have been received, but your order could not be confirmed. Do not pay again. Contact VANDAL with your transaction reference.",
-"error"
-);
-
-}
-
-},
-
-
-onclose:function(){
-
-// Customer closed payment window.
-
-}
-
-});
-
-}
-
 
 /* INITIAL DISPLAY */
 
 updateTotal();
-
 </script>
 
 </body>

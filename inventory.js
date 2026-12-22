@@ -1,14 +1,5 @@
 
-/* =========================================
-   VANDAL LIVE INVENTORY
-   Clothing limit: 300 per variant
-   Sticker limit: 1,500 per variant
-========================================= */
-
-const VANDAL_STOCK_LIMITS = {
-    clothing: 300,
-    stickers: 1500
-};
+/* VANDAL LIVE INVENTORY — FAST VERSION */
 
 const VANDAL_INVENTORY_URL =
     "https://hecnbzbjolppfamymvqu.supabase.co";
@@ -16,114 +7,45 @@ const VANDAL_INVENTORY_URL =
 const VANDAL_INVENTORY_KEY =
     "sb_publishable_MaZPfZ7MWptfs-oQm3-_Pg_AK2-Vvhr";
 
+const VANDAL_STOCK_LIMITS = {
+    clothing: 300,
+    stickers: 1500
+};
+
 let vandalInventory = new Map();
 let vandalInventoryLoaded = false;
+let vandalInventoryRequest = null;
 
 function vandalInventoryKey(product, colorFile, size) {
     return [
-        String(product).trim(),
-        String(colorFile).trim(),
-        String(size).trim()
+        String(product || "").trim(),
+        String(colorFile || "").trim(),
+        String(size || "").trim()
     ].join("|");
 }
 
-function vandalIsSticker(item) {
-    return /sticker/i.test(String(item || ""));
-}
-
 function vandalMaxAllowed(productName) {
-    return vandalIsSticker(productName)
+    return /sticker/i.test(String(productName || ""))
         ? VANDAL_STOCK_LIMITS.stickers
         : VANDAL_STOCK_LIMITS.clothing;
 }
 
-/* Fetch actual stock from Supabase. */
-
-async function loadVandalInventory() {
-    try {
-        const response = await fetch(
-            VANDAL_INVENTORY_URL +
-            "/rest/v1/inventory?select=product_name,color_file,size,quantity",
-            {
-                headers: {
-                    apikey: VANDAL_INVENTORY_KEY,
-                    Accept: "application/json"
-                },
-                cache: "no-store"
-            }
-        );
-
-        if (!response.ok) {
-            throw new Error("Inventory request failed.");
-        }
-
-        const rows = await response.json();
-
-        const nextInventory = new Map();
-
-        for (const row of rows) {
-            nextInventory.set(
-                vandalInventoryKey(
-                    row.product_name,
-                    row.color_file,
-                    row.size
-                ),
-                Math.max(0, Number(row.quantity) || 0)
-            );
-        }
-
-        vandalInventory = nextInventory;
-        vandalInventoryLoaded = true;
-
-        window.dispatchEvent(
-            new CustomEvent("vandal-inventory-updated")
-        );
-
-        return true;
-    } catch (error) {
-        console.error("VANDAL inventory error:", error);
-
-        vandalInventoryLoaded = false;
-
-        return false;
-    }
-}
-
-/* Return stock for an exact product, colour and size.
-   A missing database row is treated as unavailable. */
-
 function getVandalStock(productName, colorFile, size) {
-    if (!vandalInventoryLoaded) {
-        return 0;
-    }
+    if (!vandalInventoryLoaded) return 0;
 
-    const key = vandalInventoryKey(
-        productName,
-        colorFile,
-        size
-    );
+    const key = vandalInventoryKey(productName, colorFile, size);
 
-    if (!vandalInventory.has(key)) {
-        return 0;
-    }
-
-    return vandalInventory.get(key);
+    return vandalInventory.has(key)
+        ? vandalInventory.get(key)
+        : 0;
 }
 
-/* Return the maximum quantity the customer can select. */
-
-function getVandalMaxQuantity(
-    productName,
-    colorFile,
-    size
-) {
+function getVandalMaxQuantity(productName, colorFile, size) {
     return Math.min(
         getVandalStock(productName, colorFile, size),
         vandalMaxAllowed(productName)
     );
 }
-
-/* Check whether the requested quantity is available. */
 
 function isVandalQuantityAvailable(
     productName,
@@ -133,32 +55,83 @@ function isVandalQuantityAvailable(
 ) {
     const requested = Number(quantity);
 
-    return (
-        vandalInventoryLoaded &&
+    return vandalInventoryLoaded &&
         Number.isInteger(requested) &&
         requested >= 1 &&
         requested <= getVandalMaxQuantity(
             productName,
             colorFile,
             size
-        )
-    );
+        );
 }
 
-/* Refresh stock periodically while the page is open. */
+async function loadVandalInventory() {
+    // Reuse an in-progress request rather than making duplicates.
+    if (vandalInventoryRequest) return vandalInventoryRequest;
+
+    vandalInventoryRequest = (async function() {
+        try {
+            const response = await fetch(
+                VANDAL_INVENTORY_URL +
+                "/rest/v1/inventory?select=product_name,color_file,size,quantity",
+                {
+                    headers: {
+                        apikey: VANDAL_INVENTORY_KEY,
+                        Accept: "application/json"
+                    },
+                    cache: "no-store"
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error("Inventory request failed: " + response.status);
+            }
+
+            const rows = await response.json();
+            const nextInventory = new Map();
+
+            rows.forEach(function(row) {
+                nextInventory.set(
+                    vandalInventoryKey(
+                        row.product_name,
+                        row.color_file,
+                        row.size
+                    ),
+                    Math.max(0, Number(row.quantity) || 0)
+                );
+            });
+
+            vandalInventory = nextInventory;
+            vandalInventoryLoaded = true;
+
+            window.dispatchEvent(
+                new CustomEvent("vandal-inventory-updated")
+            );
+
+            return true;
+        } catch (error) {
+            console.error("VANDAL inventory error:", error);
+            return false;
+        } finally {
+            vandalInventoryRequest = null;
+        }
+    })();
+
+    return vandalInventoryRequest;
+}
 
 function startVandalInventoryRefresh() {
     loadVandalInventory();
 
+    // Refresh when a customer returns to the page.
     window.addEventListener("focus", loadVandalInventory);
 
     document.addEventListener("visibilitychange", function() {
-        if (!document.hidden) {
-            loadVandalInventory();
-        }
+        if (!document.hidden) loadVandalInventory();
     });
 
-    window.setInterval(loadVandalInventory, 15000);
+    // Avoid repeatedly querying Supabase every 15 seconds.
+    window.setInterval(loadVandalInventory, 60000);
 }
 
 startVandalInventoryRefresh();

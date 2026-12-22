@@ -1,7 +1,6 @@
 
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14,152 +13,129 @@
 <link href="https://fonts.googleapis.com/css2?family=Creepster&display=swap" rel="stylesheet">
 
 <style>
-/* STICKER PACK BUILDER */
-
 #stickerPackBuilder {
-display: none;
-margin-top: 20px;
+    display: none;
+    margin-top: 20px;
 }
-
 .pack-label {
-font-size: 13px;
-font-weight: 700;
-letter-spacing: 1px;
-text-transform: uppercase;
-margin-top: 20px;
-margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin: 20px 0 8px;
 }
-
 .pack-options {
-display: grid;
-grid-template-columns: repeat(3, 1fr);
-gap: 8px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
 }
-
-.pack-option,
-.pack-mode {
-border: 1px solid #ccc;
-background: #000;
-color: #fff;
-padding: 12px 8px;
-cursor: pointer;
-font-weight: 700;
-text-align: center;
-transition: .2s;
+.pack-option, .pack-mode {
+    border: 1px solid #ccc;
+    background: #000;
+    color: #fff;
+    padding: 12px 8px;
+    cursor: pointer;
+    font-weight: 700;
+    text-align: center;
 }
-
-.pack-option:hover,
-.pack-mode:hover {
-border-color: #e2001a;
+.pack-option.selected, .pack-mode.selected {
+    background: #e2001a;
+    border-color: #e2001a;
 }
-
-.pack-option.selected,
-.pack-mode.selected {
-background: #e2001a;
-color: #fff;
-border-color: #e2001a;
-}
-
 .pack-mode-options {
-display: grid;
-grid-template-columns: 1fr 1fr;
-gap: 8px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
 }
-
 #packStickerChooser {
-display: none;
-margin-top: 20px;
+    display: none;
+    margin-top: 20px;
 }
-
 .pack-progress {
-margin-bottom: 12px;
-font-weight: 700;
+    margin-bottom: 12px;
+    font-weight: 700;
 }
-
-.pack-progress.complete {
-color: #159447;
-}
-
-.pack-progress.over {
-color: #ff0000;
-}
-
+.pack-progress.complete { color: #159447; }
+.pack-progress.over { color: #ff0000; }
 .pack-sticker-grid {
-display: grid;
-grid-template-columns: repeat(3, 1fr);
-gap: 12px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
 }
-
 .pack-sticker {
-border: 1px solid #ddd;
-padding: 10px;
-text-align: center;
-position: relative;
+    border: 1px solid #ddd;
+    padding: 10px;
+    text-align: center;
 }
-
 .pack-sticker img {
-width: 100%;
-height: 110px;
-object-fit: contain;
+    width: 100%;
+    height: 110px;
+    object-fit: contain;
 }
-
 .pack-sticker-name {
-font-size: 12px;
-font-weight: 700;
-margin-top: 6px;
-min-height: 30px;
+    font-size: 12px;
+    font-weight: 700;
+    margin-top: 6px;
+    min-height: 30px;
 }
-
 .pack-sticker-qty {
-display: flex;
-justify-content: center;
-align-items: center;
-gap: 10px;
-margin-top: 8px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
 }
-
 .pack-sticker-qty button {
-width: 30px;
-height: 30px;
-padding: 0;
-margin: 0;
-border: 1px solid #111;
-background: #fff;
-color: #111;
-cursor: pointer;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid #111;
+    background: #fff;
+    color: #111;
+    cursor: pointer;
 }
-
-.pack-sticker-qty button:hover {
-background: #e2001a;
-color: #fff;
-border-color: #e2001a;
-}
-
 .pack-sticker-qty button:disabled {
-opacity: .35;
-cursor: not-allowed;
+    opacity: .35;
+    cursor: not-allowed;
 }
-
 .pack-sticker-qty span {
-min-width: 20px;
-font-weight: 700;
+    min-width: 20px;
+    font-weight: 700;
 }
-
 .pack-note {
-font-size: 12px;
-line-height: 1.5;
-color: #777;
-margin-top: 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #777;
+    margin-top: 10px;
 }
-
-@media (max-width: 650px) {
-.pack-options {
-grid-template-columns: repeat(2, 1fr);
+#addToCartButton:disabled {
+    opacity: .5;
+    cursor: not-allowed;
 }
-
-.pack-sticker-grid {
-grid-template-columns: repeat(2, 1fr);
+#colorSwatches .color.stock-unavailable {
+    opacity: .4;
+    position: relative;
 }
+#colorSwatches .color.stock-unavailable::after {
+    content: "SOLD OUT";
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: rgba(0,0,0,.65);
+    color: white;
+    font-size: 9px;
+    font-weight: bold;
+    pointer-events: none;
+}
+.stock-message {
+    font-size: 12px;
+    margin-top: 8px;
+}
+@media(max-width:650px) {
+    .pack-options { grid-template-columns: repeat(2, 1fr); }
+    .pack-sticker-grid { grid-template-columns: repeat(2, 1fr); }
 }
 </style>
 </head>
@@ -167,211 +143,146 @@ grid-template-columns: repeat(2, 1fr);
 <body>
 
 <nav class="navbar nav">
+    <div class="logo">
+        <a href="index.html" aria-label="VANDAL Home">
+            <img src="VANDAL LOGO.png" alt="VANDAL Logo">
+        </a>
+        <span>VANDAL</span>
+    </div>
 
-<div class="logo">
-<a href="index.html" aria-label="VANDAL Home">
-<img src="VANDAL LOGO.png" alt="VANDAL Logo">
-</a>
-<span>VANDAL</span>
-</div>
+    <button class="menu-toggle" type="button"
+        onclick="toggleMenu()" aria-label="Toggle navigation menu">
+        <span class="bars"><span></span><span></span><span></span></span>
+        MENU
+    </button>
 
-<button
-class="menu-toggle"
-type="button"
-onclick="toggleMenu()"
-aria-label="Toggle navigation menu"
->
-<span class="bars">
-<span></span>
-<span></span>
-<span></span>
-</span>
-MENU
-</button>
-
-<ul class="nav-links" id="navLinks">
-<li><a href="index.html">Home</a></li>
-<li><a href="atelier.html">Atelier</a></li>
-<li><a href="shop.html" class="active">Shop All</a></li>
-<li><a href="about.html">About Us</a></li>
-<li><a href="contact.html">Contact</a></li>
-<li><a href="cart.html">Cart</a></li>
-<li><a href="unreleased.html">Unreleased</a></li>
-</ul>
-
+    <ul class="nav-links" id="navLinks">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="atelier.html">Atelier</a></li>
+        <li><a href="shop.html" class="active">Shop All</a></li>
+        <li><a href="about.html">About Us</a></li>
+        <li><a href="contact.html">Contact</a></li>
+        <li><a href="cart.html">Cart</a></li>
+        <li><a href="unreleased.html">Unreleased</a></li>
+    </ul>
 </nav>
 
 <div id="productRoot">
+    <div class="product-detail">
+        <a href="shop.html" class="back-link">&larr; Back to Shop</a>
 
-<div class="product-detail">
+        <div class="product-detail-grid">
+            <div class="product-detail-image">
+                <div class="main-image-wrap">
+                    <img id="mainImage" src="" alt="">
+                    <div class="image-fallback" id="imageFallback">
+                        Image coming soon
+                    </div>
+                </div>
+            </div>
 
-<a href="shop.html" class="back-link">
-&larr; Back to Shop
-</a>
+            <div class="product-detail-info">
+                <h1 id="productName"></h1>
+                <div class="price" id="productPrice"></div>
 
-<div class="product-detail-grid">
+                <div id="normalProductOptions">
+                    <div class="detail-label">Color</div>
+                    <div class="color-options" id="colorSwatches"></div>
 
-<div class="product-detail-image">
+                    <div class="view-thumbs" id="viewThumbs">
+                        <div class="view-thumb selected" id="thumbFrontWrap"
+                            onclick="selectView('front')">
+                            <img id="thumbFront" src="" alt="Front view"
+                                onerror="this.style.display='none'">
+                            <span class="view-thumb-label">FRONT</span>
+                        </div>
 
-<div class="main-image-wrap">
+                        <div class="view-thumb" id="thumbBackWrap"
+                            onclick="selectView('back')">
+                            <img id="thumbBack" src="" alt="Back view"
+                                onerror="this.style.display='none'">
+                            <span class="view-thumb-label">BACK</span>
+                        </div>
+                    </div>
 
-<img id="mainImage" src="" alt="">
+                    <div class="detail-label">Size</div>
+                    <select id="sizeSelect"></select>
 
-<div class="image-fallback" id="imageFallback">
-Image coming soon
-</div>
+                    <div id="heightWrap" style="display:none">
+                        <div class="detail-label">Height (for fit)</div>
+                        <select id="heightSelect"></select>
+                    </div>
+                </div>
 
-</div>
+                <div id="stickerPackBuilder">
+                    <div class="pack-label">Choose Pack Size</div>
+                    <div class="pack-options" id="packOptions"></div>
 
-</div>
+                    <div class="pack-label">How Do You Want Your Pack?</div>
+                    <div class="pack-mode-options">
+                        <button type="button" class="pack-mode selected"
+                            id="randomModeBtn" onclick="setPackMode('random')">
+                            RANDOMISE
+                        </button>
+                        <button type="button" class="pack-mode"
+                            id="pickModeBtn" onclick="setPackMode('pick')">
+                            PICK MY STICKERS
+                        </button>
+                    </div>
 
-<div class="product-detail-info">
+                    <p class="pack-note">
+                        Randomise means VANDAL chooses the sticker designs.
+                        Pick My Stickers lets you choose your own designs,
+                        including multiples of the same sticker.
+                    </p>
 
-<h1 id="productName"></h1>
-<div class="price" id="productPrice"></div>
+                    <div id="packStickerChooser">
+                        <div class="pack-progress" id="packProgress">
+                            0 / 6 SELECTED
+                        </div>
+                        <div class="pack-sticker-grid" id="packStickerGrid"></div>
+                    </div>
+                </div>
 
-<!-- NORMAL PRODUCT OPTIONS -->
+                <p id="stockMessage" class="stock-message" aria-live="polite"></p>
 
-<div id="normalProductOptions">
-
-<div class="detail-label">Color</div>
-<div class="color-options" id="colorSwatches"></div>
-
-<div class="view-thumbs" id="viewThumbs">
-
-<div
-class="view-thumb selected"
-id="thumbFrontWrap"
-onclick="selectView('front')"
->
-<img
-id="thumbFront"
-src=""
-alt="Front view"
-onerror="this.style.display='none';"
->
-<span class="view-thumb-label">FRONT</span>
-</div>
-
-<div
-class="view-thumb"
-id="thumbBackWrap"
-onclick="selectView('back')"
->
-<img
-id="thumbBack"
-src=""
-alt="Back view"
-onerror="this.style.display='none';"
->
-<span class="view-thumb-label">BACK</span>
-</div>
-
-</div>
-
-<div class="detail-label">Size</div>
-<select id="sizeSelect"></select>
-
-<div id="heightWrap" style="display:none;">
-
-<div class="detail-label">Height (for fit)</div>
-<select id="heightSelect"></select>
-
-</div>
-
-</div>
-
-<!-- STICKER PACK BUILDER -->
-
-<div id="stickerPackBuilder">
-
-<div class="pack-label">Choose Pack Size</div>
-<div class="pack-options" id="packOptions"></div>
-
-<div class="pack-label">How Do You Want Your Pack?</div>
-
-<div class="pack-mode-options">
-
-<button
-type="button"
-class="pack-mode selected"
-id="randomModeBtn"
-onclick="setPackMode('random')"
->
-RANDOMISE
-</button>
-
-<button
-type="button"
-class="pack-mode"
-id="pickModeBtn"
-onclick="setPackMode('pick')"
->
-PICK MY STICKERS
-</button>
-
-</div>
-
-<p class="pack-note">
-Randomise means VANDAL will choose the sticker designs for you.
-Pick My Stickers lets you choose exactly which designs you want,
-including multiples of the same sticker.
-</p>
-
-<div id="packStickerChooser">
-
-<div class="pack-progress" id="packProgress">
-0 / 6 SELECTED
-</div>
-
-<div class="pack-sticker-grid" id="packStickerGrid"></div>
-
-</div>
-
-</div>
-
-<button
-class="add-to-cart-btn"
-id="addToCartButton"
-type="button"
-onclick="addToCart()"
->
-ADD TO CART
-</button>
-
-</div>
-</div>
-</div>
+                <button class="add-to-cart-btn" id="addToCartButton"
+                    type="button" onclick="addToCart()" disabled>
+                    CHECKING STOCK...
+                </button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script src="products.js"></script>
 <script src="site.js"></script>
+<script src="inventory.js"></script>
 
 <script>
+"use strict";
+
 const params = new URLSearchParams(window.location.search);
 const productId = parseInt(params.get("id"), 10);
 const product = PRODUCTS[productId];
 
 let activeColorFile = null;
 let activeView = "front";
-
 let selectedPackCount = 6;
 let selectedPackPrice = 2000;
 let selectedPackMode = "random";
 let packStickerSelections = {};
 
-/* PRODUCT HELPERS */
-
 function isBeanie() {
-    return product && product.name.toUpperCase() === "BEANIE";
+    return !!product && product.name.toUpperCase() === "BEANIE";
 }
 
 function isStickerPack() {
     return !!(product && product.isStickerPack);
 }
 
-function getBackImage(frontFile) {
-    return frontFile.replace(/\.png$/i, " BACK.png");
+function getBackImage(file) {
+    return file.replace(/\.png$/i, " BACK.png");
 }
 
 function showMainImage(src) {
@@ -389,7 +300,70 @@ function showMainImage(src) {
     img.src = src;
 }
 
-/* PRODUCT IMAGE VIEWS */
+function getSelectedSize() {
+    if (isStickerPack()) return selectedPackCount + " stickers";
+    const select = document.getElementById("sizeSelect");
+    return select ? select.value : "";
+}
+
+function getSelectedStock() {
+    if (!product || !activeColorFile || !window.vandalInventoryLoaded) {
+        return 0;
+    }
+
+    return getVandalMaxQuantity(
+        product.name,
+        activeColorFile,
+        getSelectedSize()
+    );
+}
+
+function updateStockUI() {
+    const button = document.getElementById("addToCartButton");
+    const message = document.getElementById("stockMessage");
+
+    if (!button || !product) return;
+
+    if (!window.vandalInventoryLoaded) {
+        button.disabled = true;
+        button.textContent = "CHECKING STOCK...";
+        message.textContent = "Checking availability...";
+        return;
+    }
+
+    const stock = getSelectedStock();
+
+    if (stock <= 0) {
+        button.disabled = true;
+        button.textContent = "SOLD OUT";
+        message.textContent = "This variant is currently unavailable.";
+    } else {
+        button.disabled = false;
+        button.textContent = "ADD TO CART";
+        message.textContent = stock + " available";
+    }
+
+    document.querySelectorAll("#colorSwatches .color").forEach(function(el) {
+        const file = el.getAttribute("data-file");
+        const available = getVandalMaxQuantity(
+            product.name,
+            file,
+            getSelectedSize()
+        ) > 0;
+
+        el.classList.toggle("stock-unavailable", !available);
+        el.setAttribute("aria-disabled", String(!available));
+        el.title = available
+            ? file.replace(/\.png$/i, "")
+            : file.replace(/\.png$/i, "") + " — SOLD OUT";
+    });
+}
+
+window.addEventListener("vandal-inventory-updated", updateStockUI);
+window.addEventListener("focus", updateStockUI);
+document.addEventListener("visibilitychange", function() {
+    if (!document.hidden) updateStockUI();
+});
 
 function updateViewThumbs() {
     activeView = "front";
@@ -399,14 +373,10 @@ function updateViewThumbs() {
         return;
     }
 
-    const frontThumb = document.getElementById("thumbFront");
-    const backThumb = document.getElementById("thumbBack");
-
-    frontThumb.style.display = "block";
-    backThumb.style.display = "block";
-
-    frontThumb.src = activeColorFile;
-    backThumb.src = getBackImage(activeColorFile);
+    document.getElementById("thumbFront").src = activeColorFile;
+    document.getElementById("thumbBack").src = getBackImage(activeColorFile);
+    document.getElementById("thumbFront").style.display = "block";
+    document.getElementById("thumbBack").style.display = "block";
 
     document.getElementById("thumbFrontWrap").classList.add("selected");
     document.getElementById("thumbBackWrap").classList.remove("selected");
@@ -422,7 +392,6 @@ function selectView(view) {
     document.getElementById("thumbFrontWrap").classList.toggle(
         "selected", view === "front"
     );
-
     document.getElementById("thumbBackWrap").classList.toggle(
         "selected", view === "back"
     );
@@ -433,63 +402,76 @@ function selectView(view) {
 }
 
 function renderColorSwatches() {
-    const swatchWrap = document.getElementById("colorSwatches");
+    const wrap = document.getElementById("colorSwatches");
 
-    swatchWrap.innerHTML = product.colors.map(function(c) {
-        const selected = c === activeColorFile ? " selected" : "";
-        const label = c.replace(/\.png$/i, "");
+    wrap.innerHTML = product.colors.map(function(file) {
+        const selected = file === activeColorFile ? " selected" : "";
+        const label = file.replace(/\.png$/i, "");
 
         return `
             <div class="color${selected}"
-                 data-file="${c}"
+                 data-file="${file}"
                  onclick="selectColor(this)"
                  title="${label}">
-                <img src="${c}" alt="${label}">
+                <img src="${file}" alt="${label}">
             </div>
         `;
     }).join("");
 }
 
 function selectColor(el) {
-    activeColorFile = el.getAttribute("data-file");
+    const file = el.getAttribute("data-file");
 
-    document.querySelectorAll("#colorSwatches .color").forEach(function(d) {
-        d.classList.remove("selected");
-    });
-
-    el.classList.add("selected");
-
-    if (isBeanie()) {
-        showMainImage(activeColorFile);
+    // Do not allow selection of a variant known to be sold out.
+    if (window.vandalInventoryLoaded &&
+        getVandalMaxQuantity(product.name, file, getSelectedSize()) <= 0) {
+        showToast("That colour is sold out in this size.", "error");
         return;
     }
 
-    updateViewThumbs();
-}
+    activeColorFile = file;
 
-/* STICKER PACK OPTIONS */
+    document.querySelectorAll("#colorSwatches .color").forEach(function(item) {
+        item.classList.toggle(
+            "selected", item.getAttribute("data-file") === file
+        );
+    });
+
+    updateViewThumbs();
+    updateStockUI();
+}
 
 function renderPackOptions() {
     const wrap = document.getElementById("packOptions");
 
     wrap.innerHTML = product.packOptions.map(function(option) {
+        const stock = window.vandalInventoryLoaded
+            ? getVandalMaxQuantity(
+                product.name, activeColorFile, option.count + " stickers"
+              )
+            : 0;
+
+        const soldOut = window.vandalInventoryLoaded && stock <= 0;
+
         return `
-            <button
-                type="button"
-                class="pack-option ${
-                    option.count === selectedPackCount ? "selected" : ""
-                }"
-                onclick="selectPackSize(${option.count}, ${option.price})"
-            >
-                ${option.count} STICKERS
-                <br>
-                ${formatPrice(option.price)}
+            <button type="button"
+                class="pack-option ${option.count === selectedPackCount ? "selected" : ""}"
+                onclick="selectPackSize(${option.count},${option.price})"
+                ${soldOut ? "disabled" : ""}>
+                ${option.count} STICKERS${soldOut ? " — SOLD OUT" : ""}
+                <br>${formatPrice(option.price)}
             </button>
         `;
     }).join("");
 }
 
 function selectPackSize(count, price) {
+    if (window.vandalInventoryLoaded &&
+        getVandalMaxQuantity(product.name, activeColorFile, count + " stickers") <= 0) {
+        showToast("That sticker pack size is sold out.", "error");
+        return;
+    }
+
     selectedPackCount = count;
     selectedPackPrice = price;
     packStickerSelections = {};
@@ -499,6 +481,7 @@ function selectPackSize(count, price) {
 
     renderPackOptions();
     renderPackStickerChooser();
+    updateStockUI();
 }
 
 function setPackMode(mode) {
@@ -508,11 +491,9 @@ function setPackMode(mode) {
     document.getElementById("randomModeBtn").classList.toggle(
         "selected", mode === "random"
     );
-
     document.getElementById("pickModeBtn").classList.toggle(
         "selected", mode === "pick"
     );
-
     document.getElementById("packStickerChooser").style.display =
         mode === "pick" ? "block" : "none";
 
@@ -530,10 +511,7 @@ function changePackSticker(key, delta) {
     const total = getPackSelectedCount();
 
     if (delta > 0 && total >= selectedPackCount) {
-        showToast(
-            "You already selected " + selectedPackCount + " stickers.",
-            "error"
-        );
+        showToast("You already selected " + selectedPackCount + " stickers.", "error");
         return;
     }
 
@@ -546,6 +524,15 @@ function changePackSticker(key, delta) {
     }
 
     renderPackStickerChooser();
+}
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, function(char) {
+        return {
+            "&": "&amp;", "<": "&lt;", ">": "&gt;",
+            '"': "&quot;", "'": "&#39;"
+        }[char];
+    });
 }
 
 function renderPackStickerChooser() {
@@ -575,58 +562,58 @@ function renderPackStickerChooser() {
 
     const grid = document.getElementById("packStickerGrid");
 
+    if (typeof getStickerVariants !== "function") {
+        grid.innerHTML = "<p>Sticker options could not load. Please refresh.</p>";
+        return;
+    }
+
     grid.innerHTML = getStickerVariants().map(function(sticker) {
         const qty = Number(packStickerSelections[sticker.key] || 0);
 
-        const safeKey = String(sticker.key)
-            .replace(/&/g, "&amp;")
-            .replace(/"/g, "&quot;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/'/g, "&#39;");
-
         return `
             <div class="pack-sticker">
-                <img src="${sticker.image}" alt="${sticker.label}">
-
-                <div class="pack-sticker-name">
-                    ${sticker.label}
-                </div>
-
+                <img src="${escapeHTML(sticker.image)}" alt="${escapeHTML(sticker.label)}">
+                <div class="pack-sticker-name">${escapeHTML(sticker.label)}</div>
                 <div class="pack-sticker-qty">
-                    <button
-                        type="button"
-                        onclick="changePackSticker('${safeKey}', -1)"
-                        ${qty === 0 ? "disabled" : ""}
-                        aria-label="Remove one ${sticker.label}"
-                    >−</button>
-
+                    <button type="button"
+                        onclick="changePackSticker('${escapeHTML(sticker.key)}',-1)"
+                        ${qty === 0 ? "disabled" : ""}>−</button>
                     <span>${qty}</span>
-
-                    <button
-                        type="button"
-                        onclick="changePackSticker('${safeKey}', 1)"
-                        ${total >= selectedPackCount ? "disabled" : ""}
-                        aria-label="Add one ${sticker.label}"
-                    >+</button>
+                    <button type="button"
+                        onclick="changePackSticker('${escapeHTML(sticker.key)}',1)"
+                        ${total >= selectedPackCount ? "disabled" : ""}>+</button>
                 </div>
             </div>
         `;
     }).join("");
 }
 
-/* RENDER PRODUCT */
+function buildChosenPackStickers() {
+    if (typeof getStickerVariants !== "function") return [];
 
-if (!product) {
-    document.getElementById("productRoot").innerHTML =
-        '<div class="product-detail"><p>Product not found. <a href="shop.html">Back to shop</a></p></div>';
-} else {
-    renderProduct();
+    const variants = getStickerVariants();
+    const chosen = [];
+
+    Object.keys(packStickerSelections).forEach(function(key) {
+        const quantity = Number(packStickerSelections[key] || 0);
+        if (quantity <= 0) return;
+
+        const variant = variants.find(function(item) {
+            return item.key === key;
+        });
+
+        chosen.push({
+            key: key,
+            name: variant ? variant.label : key,
+            quantity: quantity
+        });
+    });
+
+    return chosen;
 }
 
 function renderProduct() {
     document.title = product.name + " — VANDAL";
-
     document.getElementById("mainImage").alt = product.name;
     document.getElementById("productName").textContent = product.name;
 
@@ -645,6 +632,7 @@ function renderProduct() {
 
         renderPackOptions();
         setPackMode("random");
+        updateStockUI();
         return;
     }
 
@@ -653,58 +641,46 @@ function renderProduct() {
 
     document.getElementById("normalProductOptions").style.display = "block";
     document.getElementById("stickerPackBuilder").style.display = "none";
-
     document.getElementById("viewThumbs").style.display =
         isBeanie() ? "none" : "";
 
     renderColorSwatches();
     updateViewThumbs();
 
-    document.getElementById("sizeSelect").innerHTML =
-        getSizes(product).map(function(s) {
-            return "<option>" + s + "</option>";
-        }).join("");
+    const sizeSelect = document.getElementById("sizeSelect");
+    sizeSelect.innerHTML = getSizes(product).map(function(size) {
+        return "<option>" + escapeHTML(size) + "</option>";
+    }).join("");
+
+    sizeSelect.addEventListener("change", updateStockUI);
 
     if (needsHeight(product.name)) {
         document.getElementById("heightWrap").style.display = "block";
-
         document.getElementById("heightSelect").innerHTML =
-            HEIGHT_OPTIONS.map(function(h) {
-                return "<option>" + h + "</option>";
+            HEIGHT_OPTIONS.map(function(height) {
+                return "<option>" + escapeHTML(height) + "</option>";
             }).join("");
     } else {
         document.getElementById("heightWrap").style.display = "none";
     }
+
+    updateStockUI();
 }
-
-/* BUILD STICKER PACK SELECTION */
-
-function buildChosenPackStickers() {
-    const variants = getStickerVariants();
-    const chosen = [];
-
-    Object.keys(packStickerSelections).forEach(function(key) {
-        const qty = Number(packStickerSelections[key] || 0);
-
-        if (qty <= 0) return;
-
-        const variant = variants.find(function(v) {
-            return v.key === key;
-        });
-
-        chosen.push({
-            key: key,
-            name: variant ? variant.label : key,
-            quantity: qty
-        });
-    });
-
-    return chosen;
-}
-
-/* ADD TO CART */
 
 function addToCart() {
+    if (!window.vandalInventoryLoaded) {
+        showToast("Stock is still loading. Please try again.", "error");
+        return;
+    }
+
+    const stock = getSelectedStock();
+
+    if (stock < 1) {
+        showToast("This variant is sold out or unavailable.", "error");
+        updateStockUI();
+        return;
+    }
+
     let cart;
 
     try {
@@ -715,29 +691,22 @@ function addToCart() {
     }
 
     if (isStickerPack()) {
-        if (
-            selectedPackMode === "pick" &&
-            getPackSelectedCount() !== selectedPackCount
-        ) {
-            showToast(
-                "Choose exactly " + selectedPackCount + " stickers first.",
-                "error"
-            );
+        if (selectedPackMode === "pick" &&
+            getPackSelectedCount() !== selectedPackCount) {
+            showToast("Choose exactly " + selectedPackCount + " stickers first.", "error");
             return;
         }
 
         const item = {
             name: "VANDAL STICKER PACK",
             image: activeColorFile,
+            size: selectedPackCount + " stickers",
             price: selectedPackPrice,
             quantity: 1,
             isStickerPack: true,
             packSize: selectedPackCount,
             packMode: selectedPackMode,
-
-            // Fixed shipping weight: 0.1 kg per sticker pack.
             shippingWeight: 0.1,
-
             packStickers: selectedPackMode === "pick"
                 ? buildChosenPackStickers()
                 : []
@@ -746,22 +715,23 @@ function addToCart() {
         cart.push(item);
         localStorage.setItem("cart", JSON.stringify(cart));
 
-        showToast(
-            selectedPackCount + " sticker pack added to cart",
-            "success"
-        );
-
+        showToast(selectedPackCount + " sticker pack added to cart", "success");
         return;
     }
 
     const size = document.getElementById("sizeSelect").value;
-    const color = activeColorFile.replace(/\.png$/i, "");
+
+    if (!isVandalQuantityAvailable(product.name, activeColorFile, size, 1)) {
+        showToast("This variant is sold out or unavailable.", "error");
+        updateStockUI();
+        return;
+    }
 
     const item = {
         name: product.name,
         image: activeColorFile,
         size: size,
-        color: color,
+        color: activeColorFile.replace(/\.png$/i, ""),
         price: product.price,
         quantity: 1
     };
@@ -776,21 +746,21 @@ function addToCart() {
     showToast(product.name + " added to cart", "success");
 }
 
-/* CURRENCY CHANGE */
-
 window.addEventListener("vandalCurrencyChanged", function() {
     if (!product) return;
 
-    if (isStickerPack()) {
-        document.getElementById("productPrice").textContent =
-            formatPrice(selectedPackPrice);
+    document.getElementById("productPrice").textContent =
+        formatPrice(isStickerPack() ? selectedPackPrice : product.price);
 
-        renderPackOptions();
-    } else {
-        document.getElementById("productPrice").textContent =
-            formatPrice(product.price);
-    }
+    if (isStickerPack()) renderPackOptions();
 });
+
+if (!product) {
+    document.getElementById("productRoot").innerHTML =
+        '<div class="product-detail"><p>Product not found. <a href="shop.html">Back to shop</a></p></div>';
+} else {
+    renderProduct();
+}
 </script>
 
 </body>

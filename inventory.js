@@ -1,8 +1,8 @@
 
 /* =========================================
    VANDAL LIVE INVENTORY
-   Shared stock by product + colour
-   Customer size selection remains unchanged.
+   Shared stock by product + colour.
+   Customer size selectors remain unchanged.
    ========================================= */
 
 const VANDAL_INVENTORY_URL =
@@ -25,11 +25,10 @@ let vandalInventoryRequest = null;
 
 window.vandalInventoryLoaded = false;
 
-
 /* =========================================
    INVENTORY KEY
-   Stock is shared by product and colour.
-   The size argument remains for compatibility.
+   Size is intentionally ignored.
+   S, M, L and other sizes share colour stock.
    ========================================= */
 
 function vandalInventoryKey(product, colorFile, size) {
@@ -40,9 +39,8 @@ function vandalInventoryKey(product, colorFile, size) {
     ].join("|");
 }
 
-
 /* =========================================
-   MAXIMUM ORDER QUANTITY
+   STOCK LIMITS
    ========================================= */
 
 function vandalMaxAllowed(productName) {
@@ -51,9 +49,8 @@ function vandalMaxAllowed(productName) {
         : VANDAL_STOCK_LIMITS.clothing;
 }
 
-
 /* =========================================
-   GET AVAILABLE SHARED STOCK
+   GET AVAILABLE STOCK
    ========================================= */
 
 function getVandalStock(productName, colorFile, size) {
@@ -72,11 +69,6 @@ function getVandalStock(productName, colorFile, size) {
         : 0;
 }
 
-
-/* =========================================
-   GET MAXIMUM SELECTABLE QUANTITY
-   ========================================= */
-
 function getVandalMaxQuantity(productName, colorFile, size) {
     return Math.min(
         getVandalStock(productName, colorFile, size),
@@ -84,9 +76,8 @@ function getVandalMaxQuantity(productName, colorFile, size) {
     );
 }
 
-
 /* =========================================
-   VALIDATE ORDER QUANTITY
+   VALIDATE QUANTITY
    ========================================= */
 
 function isVandalQuantityAvailable(
@@ -112,10 +103,9 @@ function isVandalQuantityAvailable(
     );
 }
 
-
 /* =========================================
-   LOAD ALL INVENTORY PAGES
-   Supabase REST responses are paginated.
+   FETCH ALL SHARED INVENTORY ROWS
+   Supabase returns pages of 100 rows.
    ========================================= */
 
 async function fetchAllVandalInventoryRows() {
@@ -123,30 +113,20 @@ async function fetchAllVandalInventoryRows() {
     let offset = 0;
 
     while (true) {
-        const url = new URL(
-            VANDAL_INVENTORY_URL + "/rest/v1/inventory"
-        );
+        const url =
+            VANDAL_INVENTORY_URL +
+            "/rest/v1/inventory" +
+            "?select=product_name,color_file,size,quantity" +
+            "&size=eq.ALL" +
+            "&order=product_name.asc,color_file.asc" +
+            "&limit=" + VANDAL_PAGE_SIZE +
+            "&offset=" + offset;
 
-        url.searchParams.set(
-            "select",
-            "product_name,color_file,size,quantity"
-        );
-
-        url.searchParams.set(
-            "limit",
-            String(VANDAL_PAGE_SIZE)
-        );
-
-        url.searchParams.set(
-            "offset",
-            String(offset)
-        );
-
-        const response = await fetch(url.toString(), {
+        const response = await fetch(url, {
             method: "GET",
             headers: {
-                "apikey": VANDAL_INVENTORY_KEY,
-                "Accept": "application/json"
+                apikey: VANDAL_INVENTORY_KEY,
+                Accept: "application/json"
             },
             cache: "no-store"
         });
@@ -162,7 +142,7 @@ async function fetchAllVandalInventoryRows() {
 
         if (!Array.isArray(rows)) {
             throw new Error(
-                "Supabase returned an invalid inventory response."
+                "Supabase returned invalid inventory data."
             );
         }
 
@@ -172,17 +152,14 @@ async function fetchAllVandalInventoryRows() {
             break;
         }
 
-        offset += rows.length;
+        offset += VANDAL_PAGE_SIZE;
     }
 
     return allRows;
 }
 
-
 /* =========================================
-   LOAD STOCK FROM SUPABASE
-   Prefer shared ALL rows.
-   Ignore old size-specific rows.
+   LOAD SHARED STOCK
    ========================================= */
 
 async function loadVandalInventory() {
@@ -190,27 +167,23 @@ async function loadVandalInventory() {
         return vandalInventoryRequest;
     }
 
-    vandalInventoryRequest = (async function () {
+    vandalInventoryRequest = (async function() {
         try {
             const rows = await fetchAllVandalInventoryRows();
             const updatedInventory = new Map();
 
-            rows.forEach(function (row) {
-                const rowSize = String(row.size || "").trim();
-
-                /*
-                 * Only the new shared stock rows count.
-                 * Old size-specific rows remain in the
-                 * database but are not added to stock.
-                 */
-                if (rowSize.toUpperCase() !== VANDAL_SHARED_SIZE) {
+            rows.forEach(function(row) {
+                if (
+                    String(row.size || "").trim().toUpperCase()
+                    !== VANDAL_SHARED_SIZE
+                ) {
                     return;
                 }
 
                 const key = vandalInventoryKey(
                     row.product_name,
                     row.color_file,
-                    rowSize
+                    VANDAL_SHARED_SIZE
                 );
 
                 const quantity = Number(row.quantity);
@@ -227,20 +200,23 @@ async function loadVandalInventory() {
             vandalInventoryLoaded = true;
             window.vandalInventoryLoaded = true;
 
-            window.dispatchEvent(
-                new CustomEvent("vandal-inventory-updated")
-            );
-
             console.log(
                 "VANDAL shared inventory loaded:",
                 updatedInventory.size,
                 "product-colour variants."
             );
 
+            window.dispatchEvent(
+                new CustomEvent("vandal-inventory-updated")
+            );
+
             return true;
 
         } catch (error) {
-            console.error("VANDAL inventory error:", error);
+            console.error(
+                "VANDAL inventory error:",
+                error
+            );
 
             window.dispatchEvent(
                 new CustomEvent("vandal-inventory-error")
@@ -256,7 +232,6 @@ async function loadVandalInventory() {
     return vandalInventoryRequest;
 }
 
-
 /* =========================================
    AUTOMATIC INVENTORY REFRESH
    ========================================= */
@@ -264,21 +239,20 @@ async function loadVandalInventory() {
 function startVandalInventoryRefresh() {
     loadVandalInventory();
 
-    window.addEventListener("focus", function () {
+    window.addEventListener("focus", function() {
         loadVandalInventory();
     });
 
-    document.addEventListener("visibilitychange", function () {
+    document.addEventListener("visibilitychange", function() {
         if (!document.hidden) {
             loadVandalInventory();
         }
     });
 
-    window.setInterval(function () {
+    window.setInterval(function() {
         loadVandalInventory();
     }, 60000);
 }
-
 
 /* =========================================
    START

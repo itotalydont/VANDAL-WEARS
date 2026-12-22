@@ -1,5 +1,7 @@
 
-/* VANDAL LIVE INVENTORY — FAST VERSION */
+/* ================================
+   VANDAL LIVE INVENTORY
+   ================================ */
 
 const VANDAL_INVENTORY_URL =
     "https://hecnbzbjolppfamymvqu.supabase.co";
@@ -15,6 +17,9 @@ const VANDAL_STOCK_LIMITS = {
 let vandalInventory = new Map();
 let vandalInventoryLoaded = false;
 let vandalInventoryRequest = null;
+
+/* Expose the loading status to product.html */
+window.vandalInventoryLoaded = false;
 
 function vandalInventoryKey(product, colorFile, size) {
     return [
@@ -33,7 +38,11 @@ function vandalMaxAllowed(productName) {
 function getVandalStock(productName, colorFile, size) {
     if (!vandalInventoryLoaded) return 0;
 
-    const key = vandalInventoryKey(productName, colorFile, size);
+    const key = vandalInventoryKey(
+        productName,
+        colorFile,
+        size
+    );
 
     return vandalInventory.has(key)
         ? vandalInventory.get(key)
@@ -66,10 +75,11 @@ function isVandalQuantityAvailable(
 }
 
 async function loadVandalInventory() {
-    // Reuse an in-progress request rather than making duplicates.
-    if (vandalInventoryRequest) return vandalInventoryRequest;
+    if (vandalInventoryRequest) {
+        return vandalInventoryRequest;
+    }
 
-    vandalInventoryRequest = (async function() {
+    vandalInventoryRequest = (async function () {
         try {
             const response = await fetch(
                 VANDAL_INVENTORY_URL +
@@ -84,13 +94,15 @@ async function loadVandalInventory() {
             );
 
             if (!response.ok) {
-                throw new Error("Inventory request failed: " + response.status);
+                throw new Error(
+                    "Inventory request failed: " + response.status
+                );
             }
 
             const rows = await response.json();
             const nextInventory = new Map();
 
-            rows.forEach(function(row) {
+            rows.forEach(function (row) {
                 nextInventory.set(
                     vandalInventoryKey(
                         row.product_name,
@@ -103,6 +115,7 @@ async function loadVandalInventory() {
 
             vandalInventory = nextInventory;
             vandalInventoryLoaded = true;
+            window.vandalInventoryLoaded = true;
 
             window.dispatchEvent(
                 new CustomEvent("vandal-inventory-updated")
@@ -111,6 +124,15 @@ async function loadVandalInventory() {
             return true;
         } catch (error) {
             console.error("VANDAL inventory error:", error);
+
+            // If inventory has never loaded successfully,
+            // keep purchasing disabled until it can be verified.
+            window.vandalInventoryLoaded = vandalInventoryLoaded;
+
+            window.dispatchEvent(
+                new CustomEvent("vandal-inventory-error")
+            );
+
             return false;
         } finally {
             vandalInventoryRequest = null;
@@ -123,15 +145,19 @@ async function loadVandalInventory() {
 function startVandalInventoryRefresh() {
     loadVandalInventory();
 
-    // Refresh when a customer returns to the page.
-    window.addEventListener("focus", loadVandalInventory);
-
-    document.addEventListener("visibilitychange", function() {
-        if (!document.hidden) loadVandalInventory();
+    window.addEventListener("focus", function () {
+        loadVandalInventory();
     });
 
-    // Avoid repeatedly querying Supabase every 15 seconds.
-    window.setInterval(loadVandalInventory, 60000);
+    document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) {
+            loadVandalInventory();
+        }
+    });
+
+    window.setInterval(function () {
+        loadVandalInventory();
+    }, 60000);
 }
 
 startVandalInventoryRefresh();

@@ -1,5 +1,6 @@
 ```javascript
 export default async function handler(req, res) {
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
@@ -15,28 +16,32 @@ export default async function handler(req, res) {
     });
   }
 
-  const API_KEY = process.env.SHIPBUBBLE_API_KEY;
-
-  if (!API_KEY) {
-    return res.status(500).json({
-      success: false,
-      message: "Shipbubble API key is not configured."
-    });
-  }
-
-  const headers = {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${API_KEY}`
-  };
-
   try {
-    const { name, email, phone, address, cart } = req.body || {};
+    const API_KEY = process.env.SHIPBUBBLE_API_KEY;
+
+    if (!API_KEY) {
+      return res.status(500).json({
+        success: false,
+        message: "Shipbubble API key is not configured."
+      });
+    }
+
+    const headers = {
+      "Content-Type": "application/json",
+      "Accept": "application/json",
+      "Authorization": `Bearer ${API_KEY}`
+    };
+
+    const body = typeof req.body === "string"
+      ? JSON.parse(req.body)
+      : req.body;
+
+    const { name, email, phone, address, cart } = body || {};
 
     if (!name || !email || !phone || !address) {
       return res.status(400).json({
         success: false,
-        message:
-          "Please enter your name, email, phone number and delivery address."
+        message: "Please enter your name, email, phone number and delivery address."
       });
     }
 
@@ -47,7 +52,6 @@ export default async function handler(req, res) {
       });
     }
 
-    // PRODUCT WEIGHTS (KG)
     const productWeights = {
       "VANDAL JERSEY": 0.4,
       "VANDAL TEE": 0.4,
@@ -63,34 +67,35 @@ export default async function handler(req, res) {
       "VANDAL STICKER PACK": 0.1
     };
 
-    // BUILD PACKAGE ITEMS
     const packageItems = cart.map((item) => {
+      const productName = String(item.name || "").trim();
+
       const isStickerPack =
         item.isStickerPack ||
-        item.name === "VANDAL STICKER PACK";
+        productName === "VANDAL STICKER PACK";
 
       const weight = isStickerPack
         ? 0.1
-        : productWeights[item.name];
+        : productWeights[productName];
 
       if (!weight) {
         throw new Error(
-          `Shipping weight has not been set for ${item.name}.`
+          `Shipping weight has not been set for ${productName || "an item"}.`
         );
       }
 
       const quantity = Number(item.quantity || item.qty || 1);
-      const price = Number(item.price || 0);
+      const price = Number(item.price);
 
-      if (!Number.isFinite(quantity) || quantity <= 0) {
-        throw new Error(`Invalid quantity for ${item.name}.`);
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        throw new Error(`Invalid quantity for ${productName}.`);
       }
 
       if (!Number.isFinite(price) || price <= 0) {
-        throw new Error(`Invalid price for ${item.name}.`);
+        throw new Error(`Invalid price for ${productName}.`);
       }
 
-      let description = `VANDAL ${item.name}`;
+      let description = `VANDAL ${productName}`;
 
       if (isStickerPack) {
         description =
@@ -99,7 +104,7 @@ export default async function handler(req, res) {
       }
 
       return {
-        name: item.name,
+        name: productName,
         description,
         unit_weight: String(weight),
         unit_amount: String(price),
@@ -107,8 +112,41 @@ export default async function handler(req, res) {
       };
     });
 
-    // VALIDATE CUSTOMER DELIVERY ADDRESS
-    const receiverResponse = await fetch(
+    async function shipbubbleRequest(url, options) {
+      const response = await fetch(url, options);
+      const responseText = await response.text();
+
+      let data;
+
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        console.error(
+          "Shipbubble returned non-JSON:",
+          response.status,
+          responseText.slice(0, 400)
+        );
+
+        throw new Error(
+          `Shipbubble returned an invalid response (HTTP ${response.status}).`
+        );
+      }
+
+      if (!response.ok) {
+        console.error("Shipbubble request failed:", response.status, data);
+
+        throw new Error(
+          data.message ||
+          data.error ||
+          `Shipbubble request failed (HTTP ${response.status}).`
+        );
+      }
+
+      return data;
+    }
+
+    // Validate the customer's delivery address.
+    const receiverData = await shipbubbleRequest(
       "https://api.shipbubble.com/v1/shipping/address/validate",
       {
         method: "POST",
@@ -122,10 +160,7 @@ export default async function handler(req, res) {
       }
     );
 
-    const receiverData = await receiverResponse.json();
-
     if (
-      !receiverResponse.ok ||
       receiverData.status !== "success" ||
       !receiverData.data?.address_code
     ) {
@@ -140,8 +175,8 @@ export default async function handler(req, res) {
 
     const receiverAddressCode = receiverData.data.address_code;
 
-    // VANDAL PICKUP ADDRESS
-    const senderResponse = await fetch(
+    // Validate VANDAL's pickup address.
+    const senderData = await shipbubbleRequest(
       "https://api.shipbubble.com/v1/shipping/address/validate",
       {
         method: "POST",
@@ -149,31 +184,27 @@ export default async function handler(req, res) {
         body: JSON.stringify({
           name: "Valntine Ashia",
           email: "wearsvandal@gmail.com",
-          phone: "+2349034982665",
+          phone: process.env.SHIPBUBBLE_SENDER_PHONE || "+2349034982665",
           address: "11B Shiro Street, Fadeyi, Lagos, Nigeria"
         })
       }
     );
 
-    const senderData = await senderResponse.json();
-
     if (
-      !senderResponse.ok ||
       senderData.status !== "success" ||
       !senderData.data?.address_code
     ) {
-      return res.status(500).json({
+      return res.status(422).json({
         success: false,
-        message:
-          "VANDAL's new pickup address could not be validated.",
+        message: "VANDAL's pickup address could not be validated.",
         shipbubble: senderData
       });
     }
 
     const senderAddressCode = senderData.data.address_code;
 
-    // GET PACKAGE CATEGORIES
-    const categoryResponse = await fetch(
+    // Retrieve package categories.
+    const categoryData = await shipbubbleRequest(
       "https://api.shipbubble.com/v1/shipping/labels/categories",
       {
         method: "GET",
@@ -181,57 +212,41 @@ export default async function handler(req, res) {
       }
     );
 
-    const categoryData = await categoryResponse.json();
+    const categories = Array.isArray(categoryData.data)
+      ? categoryData.data
+      : [];
 
-    if (
-      !categoryResponse.ok ||
-      categoryData.status !== "success" ||
-      !Array.isArray(categoryData.data)
-    ) {
-      return res.status(500).json({
-        success: false,
-        message: "Unable to retrieve Shipbubble package categories.",
-        shipbubble: categoryData
-      });
-    }
-
-    const fashionCategory = categoryData.data.find((item) => {
+    const fashionCategory = categories.find((item) => {
       const categoryName = String(item.category || "")
         .trim()
         .toLowerCase();
 
-      return (
-        categoryName === "fashion wears" ||
-        categoryName.includes("fashion")
-      );
+      return categoryName.includes("fashion");
     });
 
     if (!fashionCategory) {
-      return res.status(500).json({
+      return res.status(502).json({
         success: false,
-        message:
-          "Shipbubble did not return a Fashion wears package category.",
-        available_categories: categoryData.data
+        message: "Shipbubble did not return a Fashion wears package category."
       });
     }
 
     const categoryId = Number(fashionCategory.category_id);
 
     if (!Number.isFinite(categoryId)) {
-      return res.status(500).json({
+      return res.status(502).json({
         success: false,
-        message: "Invalid Fashion wears category ID."
+        message: "Shipbubble returned an invalid package category ID."
       });
     }
 
-    // REQUEST SHIPPING RATES
-    // This date is for rate calculation, not a confirmed collection.
+    // Rate-request date only; this does not schedule pickup.
     const pickupDate = new Date();
     pickupDate.setDate(pickupDate.getDate() + 1);
-
     const pickupDateString = pickupDate.toISOString().split("T")[0];
 
-    const rateResponse = await fetch(
+    // Request courier rates.
+    const rateData = await shipbubbleRequest(
       "https://api.shipbubble.com/v1/shipping/fetch_rates",
       {
         method: "POST",
@@ -251,26 +266,31 @@ export default async function handler(req, res) {
       }
     );
 
-    const rateData = await rateResponse.json();
-
-    if (!rateResponse.ok || rateData.status !== "success") {
-      return res.status(rateResponse.status || 400).json({
+    if (rateData.status !== "success") {
+      return res.status(502).json({
         success: false,
         message:
           rateData.message ||
           "Shipbubble could not calculate shipping rates.",
-        shipbubble: rateData,
-        category_used: {
-          category: fashionCategory.category,
-          category_id: categoryId
-        }
+        shipbubble: rateData
       });
     }
 
-    // RETURN SHIPPING RATES
+    const ratePayload = rateData.data || {};
+    const couriers = Array.isArray(ratePayload.couriers)
+      ? ratePayload.couriers
+      : [];
+
+    if (couriers.length === 0) {
+      return res.status(502).json({
+        success: false,
+        message: "Shipbubble returned no available courier rates.",
+        shipbubble: rateData
+      });
+    }
+
     return res.status(200).json({
       success: true,
-
       validated_address: {
         address_code: receiverAddressCode,
         formatted_address: receiverData.data.formatted_address,
@@ -278,24 +298,21 @@ export default async function handler(req, res) {
         state: receiverData.data.state,
         city: receiverData.data.city
       },
-
       category_used: {
         category: fashionCategory.category,
         category_id: categoryId
       },
-
-      request_token: rateData.data.request_token,
-      couriers: rateData.data.couriers || [],
-      cheapest_courier: rateData.data.cheapest_courier || null,
-      fastest_courier: rateData.data.fastest_courier || null
+      request_token: ratePayload.request_token || null,
+      couriers,
+      cheapest_courier: ratePayload.cheapest_courier || null,
+      fastest_courier: ratePayload.fastest_courier || null
     });
   } catch (error) {
     console.error("VANDAL shipping error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Unable to calculate shipping.",
-      error: error.message
+      message: error.message || "Unable to calculate shipping."
     });
   }
 }

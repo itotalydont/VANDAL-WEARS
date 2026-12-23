@@ -48,7 +48,8 @@ export default async function handler(req, res) {
       expected_amount === undefined ||
       !expected_currency ||
       !order ||
-      typeof order !== "object"
+      typeof order !== "object" ||
+      Array.isArray(order)
     ) {
       return res.status(400).json({
         success: false,
@@ -85,6 +86,21 @@ export default async function handler(req, res) {
       return res.status(400).json({
         success: false,
         message: "Invalid payment currency."
+      });
+    }
+
+    const reservationToken = String(
+      order.reservation_token || ""
+    ).trim();
+
+    if (
+      reservationToken.length < 20 ||
+      reservationToken.length > 200
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "The stock reservation token is missing or invalid. Do not retry payment. Contact VANDAL if you have already been charged."
       });
     }
 
@@ -192,7 +208,9 @@ export default async function handler(req, res) {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Your order details are incomplete."
+        payment_verified: true,
+        message:
+          "Payment was verified, but customer details are incomplete. Do not pay again. Contact VANDAL with your transaction reference."
       });
     }
 
@@ -203,6 +221,10 @@ export default async function handler(req, res) {
     const row = {
       order_ref: String(tx_ref),
 
+      // Required by process_vandal_paid_order
+      // to convert this customer's reservations.
+      reservation_token: reservationToken,
+
       status: "Pending Production",
 
       customer_name: customerName,
@@ -210,7 +232,7 @@ export default async function handler(req, res) {
       customer_phone: customerPhone,
       delivery_address: deliveryAddress,
 
-      items: items,
+      items,
 
       stickers:
         order.stickers &&
@@ -270,6 +292,7 @@ export default async function handler(req, res) {
 
     /* =========================
        ATOMIC STOCK DEDUCTION
+       + RESERVATION CONVERSION
        + SAVE ORDER IN SUPABASE
     ========================= */
 
@@ -345,12 +368,15 @@ export default async function handler(req, res) {
       }
     });
   } catch (error) {
-    console.error("VANDAL payment verification error:", error);
+    console.error(
+      "VANDAL payment verification error:",
+      error
+    );
 
     return res.status(500).json({
       success: false,
       message:
-        "Unable to complete payment verification and order processing."
+        "Unable to complete payment verification and order processing. If you have already been charged, do not pay again; contact VANDAL."
     });
   }
 }

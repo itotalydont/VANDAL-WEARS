@@ -52,11 +52,11 @@
 
 <h1>CHECKOUT</h1>
 
-<input type="text" id="firstName" placeholder="First Name">
-<input type="text" id="lastName" placeholder="Last Name">
-<input type="email" id="email" placeholder="Email">
-<input type="text" id="phone" placeholder="Phone Number">
-<input type="text" id="address" placeholder="Full Delivery Address">
+<input type="text" id="firstName" placeholder="First Name" autocomplete="given-name">
+<input type="text" id="lastName" placeholder="Last Name" autocomplete="family-name">
+<input type="email" id="email" placeholder="Email" autocomplete="email">
+<input type="text" id="phone" placeholder="Phone Number" autocomplete="tel">
+<input type="text" id="address" placeholder="Full Delivery Address" autocomplete="street-address">
 
 <p class="checkout-note">
 <strong>IMPORTANT:</strong>
@@ -454,25 +454,42 @@ delivery.addEventListener("change", function() {
     updateTotal();
 });
 
-/* SHARED STOCK CHECK */
+/* RESERVATION TOKEN */
+
+function getCheckoutReservationToken() {
+    let token = localStorage.getItem("vandalReservationToken");
+
+    if (!token) {
+        if (
+            typeof crypto !== "undefined" &&
+            typeof crypto.randomUUID === "function"
+        ) {
+            token = crypto.randomUUID() + "-" + crypto.randomUUID();
+        } else {
+            const bytes = new Uint8Array(32);
+            crypto.getRandomValues(bytes);
+            token = Array.from(bytes, function(byte) {
+                return byte.toString(16).padStart(2, "0");
+            }).join("");
+        }
+
+        localStorage.setItem("vandalReservationToken", token);
+    }
+
+    return token;
+}
+
+/* VALIDATE AND RENEW SHARED RESERVATIONS */
 
 async function validateVandalCartStock() {
-    if (typeof loadVandalInventory !== "function") {
+    if (!Array.isArray(cart) || cart.length === 0) {
         return {
             valid: false,
-            message: "Inventory system failed to load. Please reload the page."
+            message: "Your cart is empty."
         };
     }
 
-    const loaded = await loadVandalInventory();
-
-    if (!loaded || !window.vandalInventoryLoaded) {
-        return {
-            valid: false,
-            message: "Stock could not be checked. Please reload and try again."
-        };
-    }
-
+    const reservationToken = getCheckoutReservationToken();
     const requested = new Map();
 
     for (const item of cart) {
@@ -480,7 +497,12 @@ async function validateVandalCartStock() {
         const colorFile = String(item.image || "").trim();
         const quantity = Number(item.quantity || item.qty || 1);
 
-        if (!name || !colorFile || !Number.isInteger(quantity) || quantity < 1) {
+        if (
+            !name ||
+            !colorFile ||
+            !Number.isInteger(quantity) ||
+            quantity < 1
+        ) {
             return {
                 valid: false,
                 message: "A cart item has invalid details. Please remove it and add it again."
@@ -501,22 +523,44 @@ async function validateVandalCartStock() {
     }
 
     for (const item of requested.values()) {
-        const available = getVandalStock(
-            item.name,
-            item.colorFile,
-            "ALL"
-        );
+        let response;
+        let data;
 
-        if (item.quantity > available) {
+        try {
+            response = await fetch("/api/reserve-stock", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    reservation_token: reservationToken,
+                    product_name: item.name,
+                    color_file: item.colorFile,
+                    quantity: item.quantity
+                })
+            });
+
+            data = await response.json();
+        } catch (error) {
             return {
                 valid: false,
-                message: item.name + " has only " + available +
-                    " available in this colour. Please update your cart."
+                message: "We couldn't confirm your stock reservation. Please try again."
+            };
+        }
+
+        if (!response.ok || !data.success) {
+            return {
+                valid: false,
+                message: data.message ||
+                    (item.name + " could not be reserved. Please update your cart.")
             };
         }
     }
 
-    return { valid: true };
+    return {
+        valid: true,
+        reservationToken
+    };
 }
 
 /* STICKER ORDER DATA */
@@ -657,7 +701,7 @@ async function payNow() {
     const payBtn = document.getElementById("payBtn");
     paymentInProgress = true;
     payBtn.disabled = true;
-    payBtn.innerText = "CHECKING STOCK...";
+    payBtn.innerText = "CHECKING RESERVATIONS...";
 
     try {
         const stockCheck = await validateVandalCartStock();
@@ -691,6 +735,7 @@ async function payNow() {
         const stickerOrderData = buildStickerOrderData();
 
         const orderData = {
+            reservation_token: stockCheck.reservationToken,
             customer_name: firstName + " " + lastName,
             customer_email: email,
             customer_phone: phone,
@@ -742,6 +787,7 @@ async function payNow() {
                 stickers: JSON.stringify(stickerOrderData),
                 sticker_fee: amounts.stickerAmount,
                 cart: JSON.stringify(cart),
+                reservation_token: stockCheck.reservationToken,
                 made_to_order: "yes"
             },
 
@@ -880,7 +926,11 @@ async function payNow() {
 
     } catch (error) {
         console.error("Checkout error:", error);
-        showToast("Something went wrong while checking stock. Please try again.", "error");
+        showToast(
+            error.message || "Something went wrong while checking reservations. Please try again.",
+            "error"
+        );
+    } finally {
         paymentInProgress = false;
         payBtn.disabled = false;
         payBtn.innerText = "PAY NOW";

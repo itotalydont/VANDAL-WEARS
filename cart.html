@@ -165,14 +165,18 @@ async function sendReservationRequest(endpoint, payload) {
     try {
         result = await response.json();
     } catch (error) {
-        throw new Error("The stock server returned an invalid response.");
+        throw new Error("Invalid stock server response.");
     }
 
-    if (!response.ok || result.success === false || result.error) {
+    if (
+        !response.ok ||
+        result.success === false ||
+        result.error
+    ) {
         throw new Error(
             result.message ||
             result.error ||
-            "The stock reservation could not be updated."
+            "Stock reservation update failed."
         );
     }
 
@@ -211,7 +215,7 @@ function getVariantQuantity(items, targetItem) {
 }
 
 /* =========================================
-   UPDATE OR RELEASE STOCK RESERVATION
+   UPDATE OR RELEASE RESERVATION
    ========================================= */
 
 async function syncVariantReservation(item, remainingQuantity) {
@@ -222,9 +226,7 @@ async function syncVariantReservation(item, remainingQuantity) {
     };
 
     if (!payload.product_name || !payload.color_file) {
-        throw new Error(
-            "The cart item is missing its product name or colour image."
-        );
+        throw new Error("Missing product or colour information.");
     }
 
     if (remainingQuantity > 0) {
@@ -243,7 +245,7 @@ async function syncVariantReservation(item, remainingQuantity) {
 }
 
 /* =========================================
-   HTML ESCAPING
+   SAFE HTML
    ========================================= */
 
 function escapeHTML(value) {
@@ -300,13 +302,9 @@ function renderStickers() {
                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
                 >
 
-                <div class="sticker-fallback">
-                    ${safeLabel}
-                </div>
+                <div class="sticker-fallback">${safeLabel}</div>
 
-                <div class="sticker-tile-name">
-                    ${safeLabel}
-                </div>
+                <div class="sticker-tile-name">${safeLabel}</div>
 
                 <div class="sticker-tile-price">
                     ${qty > 0 || nextIsFree
@@ -360,7 +358,7 @@ function changeStickerQty(key, delta) {
 }
 
 /* =========================================
-   STICKER PACK DESCRIPTION
+   STICKER PACK DETAILS
    ========================================= */
 
 function getStickerPackDetails(item) {
@@ -428,7 +426,7 @@ function renderCart() {
 
         total += itemPrice * quantity;
 
-        let productDetails = "";
+        let productDetails;
 
         if (item.isStickerPack) {
             productDetails = getStickerPackDetails(item);
@@ -457,16 +455,13 @@ function renderCart() {
 
                 <div class="cart-item-info">
                     <h2>${safeName}</h2>
-
                     ${productDetails}
-
                     <h3>${formatVandalPrice(itemPrice * quantity)}</h3>
                 </div>
 
                 <button
                     type="button"
                     class="remove-btn"
-                    data-remove-index="${index}"
                     onclick="removeItem(${index})"
                     ${removalInProgress ? "disabled" : ""}
                 >
@@ -477,12 +472,12 @@ function renderCart() {
     });
 
     const selections = getStickerSelections();
-    const totalStickerCount = getTotalStickerCount(selections);
+    const stickerCount = getTotalStickerCount(selections);
     const stickerFee = getStickerCost(selections);
 
     let totalHtml = "";
 
-    if (totalStickerCount > 0) {
+    if (stickerCount > 0) {
         totalHtml += `
             <div style="
                 text-align:right;
@@ -490,7 +485,7 @@ function renderCart() {
                 font-size:14px;
                 margin-top:10px;
             ">
-                Free/add-on stickers (${totalStickerCount}):
+                Free/add-on stickers (${stickerCount}):
                 ${stickerFee > 0
                     ? formatVandalPrice(stickerFee)
                     : "FREE"}
@@ -515,26 +510,16 @@ function renderCart() {
 
 /* =========================================
    REMOVE ITEM
-   Remove locally first, then sync reservation.
    ========================================= */
 
 async function removeItem(index) {
-    if (removalInProgress) {
-        return;
-    }
+    if (removalInProgress) return;
 
     const item = cart[index];
-
-    if (!item) {
-        return;
-    }
+    if (!item) return;
 
     removalInProgress = true;
 
-    /*
-     * Calculate the remaining quantity for this product
-     * and colour, including items in other sizes.
-     */
     const updatedCart = cart.filter(function(_, itemIndex) {
         return itemIndex !== index;
     });
@@ -545,43 +530,39 @@ async function removeItem(index) {
     );
 
     /*
-     * Remove from the visible cart immediately.
-     * A failed API request must not trap the customer
-     * with an item they have chosen to remove.
+     * Update the customer-facing cart immediately.
      */
+
     cart = updatedCart;
 
     try {
         localStorage.setItem("cart", JSON.stringify(cart));
     } catch (error) {
-        console.error("Could not update local cart:", error);
+        console.error("VANDAL: Could not save cart:", error);
 
         removalInProgress = false;
         renderCart();
-
-        alert(
-            "Your browser could not save the cart change. " +
-            "Please check your browser storage and try again."
-        );
-
         return;
     }
 
     renderCart();
 
+    /*
+     * Synchronise stock in the background.
+     * Never expose internal server errors to customers.
+     */
+
     try {
         await syncVariantReservation(item, remainingQuantity);
     } catch (error) {
         console.error(
-            "VANDAL reservation update failed:",
-            error
-        );
-
-        alert(
-            "The item was removed from your cart, but its stock " +
-            "reservation could not be updated. The reserved stock " +
-            "may remain unavailable until the reservation expires. " +
-            "Please contact the site administrator before testing checkout."
+            "VANDAL ADMIN: Reservation update failed.",
+            {
+                product: item.name,
+                colour: item.image,
+                remainingQuantity: remainingQuantity,
+                error: error
+            }
         );
     } finally {
         removalInProgress = false;

@@ -32,6 +32,11 @@
     margin-top: 6px;
     color: #666;
 }
+
+.remove-btn:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
 </style>
 </head>
 
@@ -106,7 +111,153 @@ try {
 
 const container = document.getElementById("cart-container");
 
-/* FREE STICKERS */
+let removalInProgress = false;
+
+/* =========================================
+   SHARED RESERVATION TOKEN
+   Must match the token used by product.html.
+   ========================================= */
+
+function getReservationToken() {
+    let token = localStorage.getItem("vandalReservationToken");
+
+    if (!token) {
+        if (
+            window.crypto &&
+            typeof window.crypto.randomUUID === "function"
+        ) {
+            token =
+                window.crypto.randomUUID() +
+                window.crypto.randomUUID();
+        } else {
+            const values = new Uint8Array(32);
+            window.crypto.getRandomValues(values);
+
+            token = Array.from(values)
+                .map(function(value) {
+                    return value.toString(16).padStart(2, "0");
+                })
+                .join("");
+        }
+
+        localStorage.setItem("vandalReservationToken", token);
+    }
+
+    return token;
+}
+
+/* =========================================
+   RESERVATION API
+   ========================================= */
+
+async function sendReservationRequest(endpoint, payload) {
+    const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload),
+        cache: "no-store"
+    });
+
+    let result;
+
+    try {
+        result = await response.json();
+    } catch (error) {
+        throw new Error("The stock server returned an invalid response.");
+    }
+
+    if (!response.ok || result.success === false || result.error) {
+        throw new Error(
+            result.message ||
+            result.error ||
+            "The stock reservation could not be updated."
+        );
+    }
+
+    return result;
+}
+
+/* =========================================
+   CART QUANTITY FOR A PRODUCT + COLOUR
+   ========================================= */
+
+function getVariantKey(item) {
+    return [
+        String(item.name || "").trim(),
+        String(item.image || "").trim()
+    ].join("|");
+}
+
+function getVariantQuantity(items, targetItem) {
+    const targetKey = getVariantKey(targetItem);
+
+    return items.reduce(function(total, item) {
+        if (getVariantKey(item) !== targetKey) {
+            return total;
+        }
+
+        const quantity = Number(item.quantity || item.qty || 1);
+
+        return total + (
+            Number.isInteger(quantity) && quantity > 0
+                ? quantity
+                : 1
+        );
+    }, 0);
+}
+
+/* =========================================
+   UPDATE OR RELEASE A RESERVATION
+   ========================================= */
+
+async function syncVariantReservation(item, remainingQuantity) {
+    const token = getReservationToken();
+
+    const payload = {
+        reservation_token: token,
+        product_name: String(item.name || "").trim(),
+        color_file: String(item.image || "").trim()
+    };
+
+    if (!payload.product_name || !payload.color_file) {
+        throw new Error(
+            "This cart item is missing its product or colour information."
+        );
+    }
+
+    if (remainingQuantity > 0) {
+        payload.quantity = remainingQuantity;
+
+        return await sendReservationRequest(
+            "/api/reserve-stock",
+            payload
+        );
+    }
+
+    return await sendReservationRequest(
+        "/api/release-stock",
+        payload
+    );
+}
+
+/* =========================================
+   SAFE HTML TEXT
+   ========================================= */
+
+function escapeHTML(value) {
+    return String(value == null ? "" : value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+/* =========================================
+   FREE STICKERS
+   ========================================= */
 
 function renderStickers() {
     const section = document.getElementById("stickerSection");
@@ -118,10 +269,12 @@ function renderStickers() {
 
     section.style.display = "block";
 
-    const stickerUnitPrice = document.getElementById("stickerUnitPrice");
+    const stickerUnitPrice =
+        document.getElementById("stickerUnitPrice");
 
     if (stickerUnitPrice) {
-        stickerUnitPrice.textContent = formatVandalPrice(STICKER_PRICE);
+        stickerUnitPrice.textContent =
+            formatVandalPrice(STICKER_PRICE);
     }
 
     const selections = getStickerSelections();
@@ -132,19 +285,8 @@ function renderStickers() {
         const qty = selections[v.key] || 0;
         const nextIsFree = totalCount < FREE_STICKER_LIMIT;
 
-        const safeKey = String(v.key)
-            .replace(/&/g, "&amp;")
-            .replace(/"/g, "&quot;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/'/g, "&#39;");
-
-        const safeLabel = String(v.label)
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;")
-            .replace(/'/g, "&#39;");
+        const safeKey = escapeHTML(v.key);
+        const safeLabel = escapeHTML(v.label);
 
         return `
             <div class="sticker-tile${qty > 0 ? " selected" : ""}">
@@ -154,7 +296,7 @@ function renderStickers() {
                     : ""}
 
                 <img
-                    src="${v.image}"
+                    src="${escapeHTML(v.image)}"
                     alt="${safeLabel}"
                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
                 >
@@ -205,7 +347,9 @@ function renderStickers() {
     }).join("");
 }
 
-/* CHANGE STICKER QUANTITY */
+/* =========================================
+   CHANGE STICKER QUANTITY
+   ========================================= */
 
 function changeStickerQty(key, delta) {
     const selections = getStickerSelections();
@@ -224,7 +368,9 @@ function changeStickerQty(key, delta) {
     renderCart();
 }
 
-/* STICKER PACK DESCRIPTION */
+/* =========================================
+   STICKER PACK DESCRIPTION
+   ========================================= */
 
 function getStickerPackDetails(item) {
     if (!item.isStickerPack) {
@@ -233,7 +379,7 @@ function getStickerPackDetails(item) {
 
     let html = `
         <div class="pack-cart-details">
-            <strong>${item.packSize} STICKERS</strong>
+            <strong>${escapeHTML(item.packSize)} STICKERS</strong>
             <br>
             Pack type:
             <strong>
@@ -251,7 +397,8 @@ function getStickerPackDetails(item) {
 
         item.packStickers.forEach(function(sticker) {
             html += `
-                ${sticker.name} ×${sticker.quantity}<br>
+                ${escapeHTML(sticker.name)}
+                ×${escapeHTML(sticker.quantity)}<br>
             `;
         });
 
@@ -263,7 +410,9 @@ function getStickerPackDetails(item) {
     return html;
 }
 
-/* CART */
+/* =========================================
+   RENDER CART
+   ========================================= */
 
 function renderCart() {
     container.innerHTML = "";
@@ -294,27 +443,24 @@ function renderCart() {
             productDetails = getStickerPackDetails(item);
         } else {
             productDetails = `
-                <p>Size: ${item.size || "N/A"}</p>
+                <p>Size: ${escapeHTML(item.size || "N/A")}</p>
 
                 ${item.height
-                    ? `<p>Height: ${item.height}</p>`
+                    ? `<p>Height: ${escapeHTML(item.height)}</p>`
                     : ""}
 
-                <p>Color: ${item.color || "N/A"}</p>
+                <p>Color: ${escapeHTML(item.color || "N/A")}</p>
             `;
         }
 
-        const safeName = String(item.name || "Product")
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;");
+        const safeName = escapeHTML(item.name || "Product");
+        const safeImage = escapeHTML(item.image || "");
 
         container.innerHTML += `
             <div class="cart-item">
 
                 <img
-                    src="${item.image || ""}"
+                    src="${safeImage}"
                     alt="${safeName}"
                     loading="lazy"
                 >
@@ -334,7 +480,9 @@ function renderCart() {
                 <button
                     type="button"
                     class="remove-btn"
+                    data-remove-index="${index}"
                     onclick="removeItem(${index})"
+                    ${removalInProgress ? "disabled" : ""}
                 >
                     REMOVE
                 </button>
@@ -383,23 +531,83 @@ function renderCart() {
     renderStickers();
 }
 
-/* REMOVE ITEM */
+/* =========================================
+   REMOVE ITEM + SYNC STOCK RESERVATION
+   ========================================= */
 
-function removeItem(index) {
-    cart.splice(index, 1);
+async function removeItem(index) {
+    if (removalInProgress) {
+        return;
+    }
 
-    localStorage.setItem("cart", JSON.stringify(cart));
+    const item = cart[index];
 
-    renderCart();
+    if (!item) {
+        return;
+    }
+
+    removalInProgress = true;
+
+    const removeButtons = container.querySelectorAll(".remove-btn");
+
+    removeButtons.forEach(function(button) {
+        button.disabled = true;
+    });
+
+    try {
+        /*
+         * Calculate what remains if this item is removed.
+         * The reservation belongs to the product + colour,
+         * not the selected clothing size.
+         */
+
+        const updatedCart = cart.filter(function(_, itemIndex) {
+            return itemIndex !== index;
+        });
+
+        const remainingQuantity = getVariantQuantity(
+            updatedCart,
+            item
+        );
+
+        /*
+         * Update the reservation before changing local cart data.
+         * If the server fails, keep the item in the cart.
+         */
+
+        await syncVariantReservation(item, remainingQuantity);
+
+        cart = updatedCart;
+
+        localStorage.setItem("cart", JSON.stringify(cart));
+
+        renderCart();
+
+    } catch (error) {
+        console.error("VANDAL reservation update failed:", error);
+
+        alert(
+            "We couldn't update the stock reservation. " +
+            "Your item is still in the cart. Please try again."
+        );
+
+    } finally {
+        removalInProgress = false;
+        renderCart();
+    }
 }
 
-/* CURRENCY CHANGE */
+/* =========================================
+   CURRENCY CHANGE
+   ========================================= */
 
 window.addEventListener("vandalCurrencyChanged", function() {
     renderCart();
 });
 
-/* INITIAL RENDER */
+/* =========================================
+   INITIAL RENDER
+   ========================================= */
 
 renderCart();
 </script>

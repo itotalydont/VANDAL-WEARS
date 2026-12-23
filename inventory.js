@@ -2,6 +2,7 @@
 /* =========================================
    VANDAL LIVE INVENTORY
    Shared stock by product + colour.
+   Reads stock AFTER active reservations.
    Customer size selectors remain unchanged.
    ========================================= */
 
@@ -17,7 +18,6 @@ const VANDAL_STOCK_LIMITS = {
 };
 
 const VANDAL_SHARED_SIZE = "ALL";
-const VANDAL_PAGE_SIZE = 100;
 
 let vandalInventory = new Map();
 let vandalInventoryLoaded = false;
@@ -27,8 +27,7 @@ window.vandalInventoryLoaded = false;
 
 /* =========================================
    INVENTORY KEY
-   Size is intentionally ignored.
-   S, M, L and other sizes share colour stock.
+   Sizes share the same colour stock.
    ========================================= */
 
 function vandalInventoryKey(product, colorFile, size) {
@@ -104,62 +103,52 @@ function isVandalQuantityAvailable(
 }
 
 /* =========================================
-   FETCH ALL SHARED INVENTORY ROWS
-   Supabase returns pages of 100 rows.
+   FETCH AVAILABLE INVENTORY
+   Uses the Supabase RPC function:
+   get_vandal_available_inventory
+
+   Returned quantities already account for
+   unexpired active reservations.
    ========================================= */
 
 async function fetchAllVandalInventoryRows() {
-    const allRows = [];
-    let offset = 0;
-
-    while (true) {
-        const url =
-            VANDAL_INVENTORY_URL +
-            "/rest/v1/inventory" +
-            "?select=product_name,color_file,size,quantity" +
-            "&size=eq.ALL" +
-            "&order=product_name.asc,color_file.asc" +
-            "&limit=" + VANDAL_PAGE_SIZE +
-            "&offset=" + offset;
-
-        const response = await fetch(url, {
-            method: "GET",
+    const response = await fetch(
+        VANDAL_INVENTORY_URL +
+        "/rest/v1/rpc/get_vandal_available_inventory",
+        {
+            method: "POST",
             headers: {
                 apikey: VANDAL_INVENTORY_KEY,
+                "Content-Type": "application/json",
                 Accept: "application/json"
             },
+            body: JSON.stringify({}),
             cache: "no-store"
-        });
-
-        if (!response.ok) {
-            throw new Error(
-                "Supabase inventory request failed: HTTP " +
-                response.status
-            );
         }
+    );
 
-        const rows = await response.json();
+    if (!response.ok) {
+        const details = await response.text();
 
-        if (!Array.isArray(rows)) {
-            throw new Error(
-                "Supabase returned invalid inventory data."
-            );
-        }
-
-        allRows.push(...rows);
-
-        if (rows.length < VANDAL_PAGE_SIZE) {
-            break;
-        }
-
-        offset += VANDAL_PAGE_SIZE;
+        throw new Error(
+            "Supabase available-inventory request failed: HTTP " +
+            response.status + " " + details
+        );
     }
 
-    return allRows;
+    const rows = await response.json();
+
+    if (!Array.isArray(rows)) {
+        throw new Error(
+            "Supabase returned invalid available-inventory data."
+        );
+    }
+
+    return rows;
 }
 
 /* =========================================
-   LOAD SHARED STOCK
+   LOAD SHARED AVAILABLE STOCK
    ========================================= */
 
 async function loadVandalInventory() {
@@ -201,7 +190,7 @@ async function loadVandalInventory() {
             window.vandalInventoryLoaded = true;
 
             console.log(
-                "VANDAL shared inventory loaded:",
+                "VANDAL available inventory loaded:",
                 updatedInventory.size,
                 "product-colour variants."
             );
@@ -214,7 +203,7 @@ async function loadVandalInventory() {
 
         } catch (error) {
             console.error(
-                "VANDAL inventory error:",
+                "VANDAL available inventory error:",
                 error
             );
 
@@ -251,7 +240,7 @@ function startVandalInventoryRefresh() {
 
     window.setInterval(function() {
         loadVandalInventory();
-    }, 60000);
+    }, 15000);
 }
 
 /* =========================================

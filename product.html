@@ -161,7 +161,7 @@
 }
 
 .stock-message {
-    display: block;
+    display: none;
     font-size: 12px;
     font-weight: 700;
     line-height: 1.5;
@@ -288,7 +288,7 @@
                 </div>
 
                 <p id="stockMessage" class="stock-message"
-                    aria-live="polite">Checking availability...</p>
+                    aria-live="polite"></p>
 
                 <button class="add-to-cart-btn" id="addToCartButton"
                     type="button" onclick="addToCart()" disabled>
@@ -316,6 +316,100 @@ let selectedPackCount = 6;
 let selectedPackPrice = 2000;
 let selectedPackMode = "random";
 let packStickerSelections = {};
+let reservationRequestInProgress = false;
+
+/* =================================
+   SHARED CART RESERVATION TOKEN
+   ================================= */
+
+function getReservationToken() {
+    let token = localStorage.getItem("vandalReservationToken");
+
+    if (token && token.length >= 40) {
+        return token;
+    }
+
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+        token = window.crypto.randomUUID() + window.crypto.randomUUID();
+    } else {
+        token = Array.from(
+            window.crypto.getRandomValues(new Uint8Array(32))
+        ).map(function(byte) {
+            return byte.toString(16).padStart(2, "0");
+        }).join("");
+    }
+
+    localStorage.setItem("vandalReservationToken", token);
+    return token;
+}
+
+function readCart() {
+    try {
+        const cart = JSON.parse(localStorage.getItem("cart") || "[]");
+        return Array.isArray(cart) ? cart : [];
+    } catch (error) {
+        return [];
+    }
+}
+
+function sameVariant(item, name, image) {
+    return String(item.name || "").trim().toUpperCase() ===
+               String(name || "").trim().toUpperCase() &&
+           String(item.image || "").trim().toLowerCase() ===
+               String(image || "").trim().toLowerCase();
+}
+
+/*
+ * Reservation quantities are shared by product and colour.
+ * Customer sizes remain in the cart, but do not create separate stock pools.
+ */
+function getCartQuantityForVariant(name, image, cart) {
+    return cart.reduce(function(total, item) {
+        if (sameVariant(item, name, image)) {
+            return total + Math.max(
+                0,
+                Math.floor(Number(item.quantity) || 0)
+            );
+        }
+
+        return total;
+    }, 0);
+}
+
+async function reserveVariant(name, image, quantity) {
+    const response = await fetch("/api/reserve-stock", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            reservation_token: getReservationToken(),
+            product_name: name,
+            color_file: image,
+            quantity: quantity
+        })
+    });
+
+    let result;
+
+    try {
+        result = await response.json();
+    } catch (error) {
+        throw new Error("The stock server returned an invalid response.");
+    }
+
+    if (!response.ok || result.success !== true) {
+        throw new Error(
+            result.message || "This item is no longer available."
+        );
+    }
+
+    return result;
+}
+
+/* =================================
+   PRODUCT HELPERS
+   ================================= */
 
 function isBeanie() {
     return !!product && product.name.toUpperCase() === "BEANIE";
@@ -366,85 +460,48 @@ function getSelectedStock() {
 }
 
 /* =================================
-   CART QUANTITY FOR SELECTED COLOUR
+   STOCK DISPLAY
    ================================= */
 
-function getCartQuantityForVariant() {
-    let cart = [];
-
-    try {
-        cart = JSON.parse(localStorage.getItem("cart")) || [];
-    } catch (error) {
-        cart = [];
-    }
-
-    if (!Array.isArray(cart) || !product || !activeColorFile) {
-        return 0;
-    }
-
-    return cart.reduce(function(total, item) {
-        const sameProduct =
-            String(item.name || "").trim().toUpperCase() ===
-            String(product.name || "").trim().toUpperCase();
-
-        const sameColour =
-            String(item.image || "").trim().toLowerCase() ===
-            String(activeColorFile || "").trim().toLowerCase();
-
-        if (sameProduct && sameColour) {
-            return total + Math.max(
-                0,
-                Math.floor(Number(item.quantity) || 0)
-            );
-        }
-
-        return total;
-    }, 0);
+function showStockMessage(text) {
+    const message = document.getElementById("stockMessage");
+    message.textContent = text;
+    message.style.display = text ? "block" : "none";
 }
-
-/* =================================
-   LIVE STOCK DISPLAY
-   ================================= */
 
 function updateStockUI() {
     const button = document.getElementById("addToCartButton");
-    const message = document.getElementById("stockMessage");
 
-    if (!button || !message || !product) return;
+    if (!button || !product) return;
+
+    if (reservationRequestInProgress) {
+        button.disabled = true;
+        button.textContent = "RESERVING...";
+        return;
+    }
 
     if (!window.vandalInventoryLoaded) {
         button.disabled = true;
         button.textContent = "ADD TO CART";
-
-        message.style.display = "block";
-        message.textContent = "Checking availability...";
-
+        showStockMessage("");
         return;
     }
 
     const stock = getSelectedStock();
-    const inCart = getCartQuantityForVariant();
-    const remaining = Math.max(0, stock - inCart);
 
-    message.style.display = "block";
-
-    if (remaining <= 0) {
-        if (stock > 0 && inCart > 0) {
-            message.textContent =
-                "All available units of this colour are already in your cart.";
-        } else {
-            message.textContent = "SOLD OUT";
-        }
-
+    if (stock <= 0) {
+        showStockMessage("SOLD OUT");
         button.disabled = true;
         button.textContent = "SOLD OUT";
     } else {
-        message.textContent = remaining + " available";
+        showStockMessage(
+            stock < 10 ? "ONLY " + stock + " LEFT" : ""
+        );
+
         button.disabled = false;
         button.textContent = "ADD TO CART";
     }
 
-    /* Refresh colour availability */
     document.querySelectorAll("#colorSwatches .color").forEach(function(el) {
         const file = el.getAttribute("data-file");
 
@@ -459,9 +516,12 @@ function updateStockUI() {
         el.classList.toggle("stock-unavailable", !available);
         el.setAttribute("aria-disabled", String(!available));
 
-        el.title = available
-            ? file.replace(/\.png$/i, "") + " — " + colourStock + " available"
-            : file.replace(/\.png$/i, "") + " — SOLD OUT";
+        el.title = !available
+            ? file.replace(/\.png$/i, "") + " — SOLD OUT"
+            : colourStock < 10
+                ? file.replace(/\.png$/i, "") +
+                  " — ONLY " + colourStock + " LEFT"
+                : file.replace(/\.png$/i, "");
     });
 
     if (isStickerPack()) {
@@ -469,18 +529,14 @@ function updateStockUI() {
     }
 }
 
-window.addEventListener("vandal-inventory-updated", function() {
-    updateStockUI();
-});
+window.addEventListener("vandal-inventory-updated", updateStockUI);
 
 window.addEventListener("vandal-inventory-error", function() {
-    const message = document.getElementById("stockMessage");
     const button = document.getElementById("addToCartButton");
 
-    if (message) {
-        message.style.display = "block";
-        message.textContent = "Unable to verify stock. Please refresh and try again.";
-    }
+    showStockMessage(
+        "Unable to verify stock. Please refresh and try again."
+    );
 
     if (button) {
         button.disabled = true;
@@ -489,12 +545,6 @@ window.addEventListener("vandal-inventory-error", function() {
 });
 
 window.addEventListener("focus", updateStockUI);
-
-window.addEventListener("storage", function(event) {
-    if (event.key === "cart") {
-        updateStockUI();
-    }
-});
 
 document.addEventListener("visibilitychange", function() {
     if (!document.hidden) {
@@ -532,19 +582,15 @@ function selectView(view) {
     activeView = view;
 
     document.getElementById("thumbFrontWrap").classList.toggle(
-        "selected",
-        view === "front"
+        "selected", view === "front"
     );
 
     document.getElementById("thumbBackWrap").classList.toggle(
-        "selected",
-        view === "back"
+        "selected", view === "back"
     );
 
     showMainImage(
-        view === "back"
-            ? getBackImage(activeColorFile)
-            : activeColorFile
+        view === "back" ? getBackImage(activeColorFile) : activeColorFile
     );
 }
 
@@ -561,10 +607,10 @@ function renderColorSwatches() {
 
         return `
             <div class="color${selected}"
-                 data-file="${file}"
+                 data-file="${escapeHTML(file)}"
                  onclick="selectColor(this)"
-                 title="${label}">
-                <img src="${file}" alt="${label}">
+                 title="${escapeHTML(label)}">
+                <img src="${escapeHTML(file)}" alt="${escapeHTML(label)}">
             </div>
         `;
     }).join("");
@@ -575,11 +621,7 @@ function selectColor(el) {
 
     if (
         window.vandalInventoryLoaded &&
-        getVandalMaxQuantity(
-            product.name,
-            file,
-            getSelectedSize()
-        ) <= 0
+        getVandalMaxQuantity(product.name, file, getSelectedSize()) <= 0
     ) {
         showToast("That colour is sold out.", "error");
         return;
@@ -617,6 +659,7 @@ function renderPackOptions() {
             : 0;
 
         const soldOut = window.vandalInventoryLoaded && stock <= 0;
+        const lowStock = stock > 0 && stock < 10;
 
         return `
             <button type="button"
@@ -624,6 +667,7 @@ function renderPackOptions() {
                 onclick="selectPackSize(${option.count},${option.price})"
                 ${soldOut ? "disabled" : ""}>
                 ${option.count} STICKERS${soldOut ? " — SOLD OUT" : ""}
+                ${lowStock ? " — ONLY " + stock + " LEFT" : ""}
                 <br>${formatPrice(option.price)}
             </button>
         `;
@@ -660,13 +704,11 @@ function setPackMode(mode) {
     packStickerSelections = {};
 
     document.getElementById("randomModeBtn").classList.toggle(
-        "selected",
-        mode === "random"
+        "selected", mode === "random"
     );
 
     document.getElementById("pickModeBtn").classList.toggle(
-        "selected",
-        mode === "pick"
+        "selected", mode === "pick"
     );
 
     document.getElementById("packStickerChooser").style.display =
@@ -868,109 +910,134 @@ function renderProduct() {
 }
 
 /* =================================
-   ADD TO CART
+   ADD TO CART + RESERVE STOCK
    ================================= */
 
-function addToCart() {
+async function addToCart() {
+    if (reservationRequestInProgress) return;
+
     if (!window.vandalInventoryLoaded) {
         showToast("Stock is still loading. Please try again.", "error");
         return;
     }
 
-    const stock = getSelectedStock();
-    const inCart = getCartQuantityForVariant();
-    const remaining = Math.max(0, stock - inCart);
-
-    if (remaining < 1) {
-        showToast("No more stock is available for this colour.", "error");
-        updateStockUI();
+    if (!product || !activeColorFile) {
+        showToast("Please select a product colour.", "error");
         return;
     }
 
-    let cart;
-
-    try {
-        cart = JSON.parse(localStorage.getItem("cart")) || [];
-
-        if (!Array.isArray(cart)) {
-            cart = [];
-        }
-    } catch (error) {
-        cart = [];
+    if (isStickerPack() &&
+        selectedPackMode === "pick" &&
+        getPackSelectedCount() !== selectedPackCount) {
+        showToast(
+            "Choose exactly " + selectedPackCount + " stickers first.",
+            "error"
+        );
+        return;
     }
 
-    if (isStickerPack()) {
-        if (
-            selectedPackMode === "pick" &&
-            getPackSelectedCount() !== selectedPackCount
-        ) {
-            showToast(
-                "Choose exactly " + selectedPackCount + " stickers first.",
-                "error"
-            );
-            return;
-        }
+    const button = document.getElementById("addToCartButton");
+    const originalLabel = "ADD TO CART";
 
-        const item = {
-            name: "VANDAL STICKER PACK",
-            image: activeColorFile,
-            size: selectedPackCount + " stickers",
-            price: selectedPackPrice,
-            quantity: 1,
-            isStickerPack: true,
-            packSize: selectedPackCount,
-            packMode: selectedPackMode,
-            shippingWeight: 0.1,
-            packStickers: selectedPackMode === "pick"
-                ? buildChosenPackStickers()
-                : []
-        };
+    reservationRequestInProgress = true;
+    button.disabled = true;
+    button.textContent = "RESERVING...";
+
+    try {
+        const cart = readCart();
+        const itemName = product.name;
+
+        /*
+         * Reserve the total quantity for this cart's product + colour.
+         * This includes any units already in the same cart, regardless
+         * of the sizes chosen.
+         */
+        const existingQuantity = getCartQuantityForVariant(
+            itemName,
+            activeColorFile,
+            cart
+        );
+
+        const newReservedQuantity = existingQuantity + 1;
+
+        /*
+         * The server checks shared stock atomically.
+         * Do not add anything to localStorage unless reservation succeeds.
+         */
+        await reserveVariant(
+            itemName,
+            activeColorFile,
+            newReservedQuantity
+        );
+
+        let item;
+
+        if (isStickerPack()) {
+            item = {
+                name: itemName,
+                image: activeColorFile,
+                size: selectedPackCount + " stickers",
+                price: selectedPackPrice,
+                quantity: 1,
+                isStickerPack: true,
+                packSize: selectedPackCount,
+                packMode: selectedPackMode,
+                shippingWeight: 0.1,
+                packStickers: selectedPackMode === "pick"
+                    ? buildChosenPackStickers()
+                    : []
+            };
+        } else {
+            const size = document.getElementById("sizeSelect").value;
+
+            item = {
+                name: product.name,
+                image: activeColorFile,
+                size: size,
+                color: activeColorFile.replace(/\.png$/i, ""),
+                price: product.price,
+                quantity: 1
+            };
+
+            if (needsHeight(product.name)) {
+                item.height = document.getElementById("heightSelect").value;
+            }
+        }
 
         cart.push(item);
         localStorage.setItem("cart", JSON.stringify(cart));
 
         showToast(
-            selectedPackCount + " sticker pack added to cart",
+            isStickerPack()
+                ? selectedPackCount + " sticker pack reserved and added to cart"
+                : product.name + " reserved and added to cart",
             "success"
         );
 
+        /*
+         * Refresh local availability if inventory.js exposes its loader.
+         * The reservation was already made on the server before this call.
+         */
+        if (typeof loadVandalInventory === "function") {
+            try {
+                await loadVandalInventory();
+            } catch (refreshError) {
+                console.warn("Inventory refresh failed:", refreshError);
+            }
+        }
+
+    } catch (error) {
+        console.error("VANDAL reservation error:", error);
+
+        showToast(
+            error.message || "Could not reserve stock. Please try again.",
+            "error"
+        );
+    } finally {
+        reservationRequestInProgress = false;
+        button.textContent = originalLabel;
         updateStockUI();
-        return;
     }
-
-    const size = document.getElementById("sizeSelect").value;
-
-    if (
-        !isVandalQuantityAvailable(
-            product.name,
-            activeColorFile,
-            size,
-            inCart + 1
-        )
-    ) {
-        showToast("No more stock is available for this colour.", "error");
-        updateStockUI();
-        return;
-    }
-
-    const item = {
-        name: product.name,
-        image: activeColorFile,
-        size: size,
-        color: activeColorFile.replace(/\.png$/i, ""),
-        price: product.price,
-        quantity: 1
-    };
-
-    if (needsHeight(product.name)) {
-        item.height = document.getElementById("heightSelect").value;
-    }
-
-    cart.push(item);
-    localStorage.setItem("cart", JSON.stringify(cart));
-
-    showToast(product.name + " added to cart", "success");
-    updateStockUI();
 }
 
 /* =================================

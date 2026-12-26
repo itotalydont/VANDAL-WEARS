@@ -24,11 +24,13 @@
 .shipping-box{margin-top:14px;text-align:left}
 #getRatesBtn{width:100%;margin-top:10px}
 #shippingStatus{min-height:18px;margin:8px 0 0;font-size:14px}
-#delivery{width:100%;margin-top:10px}
+#delivery,#lagosArea{width:100%;margin-top:10px}
 .shipping-note,.checkout-note{margin:7px 0 0;font-size:12px;color:#777;line-height:1.6;text-align:left}
 .address-heading{margin:22px 0 8px;font-size:13px;letter-spacing:1px;font-weight:800}
 .address-help{font-size:12px;color:#777;line-height:1.6;margin:7px 0 12px}
 .address-help a{color:inherit;text-decoration:underline}
+#lagosAreaWrap{display:none;margin-top:10px}
+#lagosAreaWrap label{display:block;font-size:12px;margin-bottom:5px}
 #vandalKeepUpPopup{position:fixed;right:20px;bottom:20px;width:min(340px,calc(100vw - 40px));padding:18px 48px 18px 18px;background:#111;color:#fff;border:1px solid #333;border-left:4px solid #f00;border-radius:12px;box-shadow:0 14px 36px rgba(0,0,0,.28);z-index:999999;opacity:0;visibility:hidden;transform:translate3d(0,20px,0);transition:opacity .28s ease,transform .28s ease,visibility .28s ease}
 #vandalKeepUpPopup.show{opacity:1;visibility:visible;transform:translate3d(0,0,0)}
 #vandalKeepUpPopup h3{margin:0 0 6px;font-size:15px;letter-spacing:.8px}
@@ -67,7 +69,6 @@
 <h3 class="address-heading">DELIVERY ADDRESS</h3>
 
 <input type="text" id="address" placeholder="Street Address and House Number" autocomplete="address-line1" required>
-
 <input type="text" id="addressLine2" placeholder="Apartment, Suite or Landmark (optional)" autocomplete="address-line2">
 
 <select id="country" autocomplete="country" required>
@@ -115,39 +116,44 @@
 </select>
 
 <input type="text" id="state" placeholder="State / Province / Region" autocomplete="address-level1" required>
-
 <input type="text" id="city" placeholder="City / Town / Local Area" autocomplete="address-level2" required>
-
 <input type="text" id="postalCode" placeholder="Postal / ZIP Code" autocomplete="postal-code" required>
+
+<div id="lagosAreaWrap">
+    <label for="lagosArea">LAGOS DELIVERY AREA</label>
+    <select id="lagosArea">
+        <option value="">Choose your Lagos delivery area</option>
+        <option value="mainland">Lagos Mainland — ₦6,000</option>
+        <option value="island">Lagos Island — ₦8,000</option>
+    </select>
+</div>
 
 <p class="address-help" id="postcodeHelp">
     Not sure of your Nigerian postcode?
     <a href="https://www.postcode.gov.ng/find" target="_blank" rel="noopener noreferrer">Find it using the official NIPOST postcode finder</a>.
-    Your postcode can depend on your exact neighbourhood. Check the suggested code before using it.
+    Check that the code matches your neighbourhood.
 </p>
 
 <p class="checkout-note">
 <strong>IMPORTANT:</strong>
-Enter your complete and correct delivery address.
-Incorrect or incomplete addresses may cause delivery delays or additional courier charges.
+Enter your complete and correct delivery address. Incorrect or incomplete addresses may cause delivery delays or additional courier charges.
 </p>
 
 <p class="checkout-note">
 <strong>MADE TO ORDER:</strong>
-Production time is separate from courier delivery time.
-Any courier estimate shown below begins after your order has been completed and dispatched.
+Production time is separate from courier delivery time. Any delivery estimate shown below begins after your order has been completed and dispatched.
 </p>
 
 <div class="shipping-box">
-    <button type="button" id="getRatesBtn" onclick="getShippingRates()">GET SHIPPING RATES</button>
-    <p id="shippingStatus">Enter your delivery details, then get shipping rates.</p>
+    <button type="button" id="getRatesBtn" onclick="getShippingRates()">CALCULATE SHIPPING</button>
+    <p id="shippingStatus">Enter your delivery details to calculate your VANDAL shipping price.</p>
 
     <select id="delivery" disabled>
-        <option value="">Select a shipping option</option>
+        <option value="">Calculate shipping first</option>
     </select>
 
     <p class="shipping-note">
-        Shipping prices are live courier quotes. If you change your address, get fresh rates.
+        VANDAL uses fixed shipping prices. The price is calculated from your destination and parcel weight, not a live courier quote. Destinations without a confirmed VANDAL rate are not available for checkout yet.
     </p>
 </div>
 
@@ -187,20 +193,35 @@ cart.forEach(function(item) {
 
 /* STICKERS */
 
-const stickerSelections = getStickerSelections();
-const totalStickerCount = getTotalStickerCount(stickerSelections);
+const stickerSelections =
+    typeof getStickerSelections === "function"
+        ? getStickerSelections()
+        : {};
+
+const totalStickerCount =
+    typeof getTotalStickerCount === "function"
+        ? Number(getTotalStickerCount(stickerSelections)) || 0
+        : Object.values(stickerSelections).reduce(function(total, value) {
+            return total + (Number(value) || 0);
+        }, 0);
 
 /* SHIPPING */
 
 const delivery = document.getElementById("delivery");
 const shippingStatus = document.getElementById("shippingStatus");
 const getRatesBtn = document.getElementById("getRatesBtn");
+const countrySelect = document.getElementById("country");
+const stateInput = document.getElementById("state");
+const lagosAreaWrap = document.getElementById("lagosAreaWrap");
+const lagosArea = document.getElementById("lagosArea");
+const postcodeHelp = document.getElementById("postcodeHelp");
 
 let selectedShippingFee = 0;
 let selectedCourier = null;
 let shippingRequestToken = null;
 let shippingRatesLoaded = false;
 let shippingAddressSnapshot = "";
+let shippingQuoteId = null;
 
 /* EMAILJS */
 
@@ -234,7 +255,18 @@ function convertShippingFromNaira(amount, currency) {
 
     if (currency === "NGN") return ngnAmount;
 
-    const rate = VANDAL_FX_RATES[currency] || 1;
+    const rates =
+        typeof VANDAL_FX_RATES !== "undefined"
+            ? VANDAL_FX_RATES
+            : {};
+
+    const rate = Number(rates[currency]);
+
+    if (!Number.isFinite(rate) || rate <= 0) {
+        throw new Error("Shipping conversion is unavailable for " + currency + ".");
+    }
+
+    // Shipping uses the configured FX rate without the product markup.
     return Number((ngnAmount * rate).toFixed(2));
 }
 
@@ -245,7 +277,12 @@ function formatCheckoutMoney(amount, currency) {
         return "₦" + Math.round(number).toLocaleString("en-NG");
     }
 
-    return (VANDAL_CURRENCY_SYMBOLS[currency] || currency + " ") +
+    const symbols =
+        typeof VANDAL_CURRENCY_SYMBOLS !== "undefined"
+            ? VANDAL_CURRENCY_SYMBOLS
+            : {};
+
+    return (symbols[currency] || currency + " ") +
         number.toLocaleString(undefined, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
@@ -253,9 +290,6 @@ function formatCheckoutMoney(amount, currency) {
 }
 
 /* ADDRESS HELP */
-
-const countrySelect = document.getElementById("country");
-const postcodeHelp = document.getElementById("postcodeHelp");
 
 function updateAddressHelp() {
     const country = countrySelect.value;
@@ -268,15 +302,31 @@ function updateAddressHelp() {
             'The correct code can depend on your neighbourhood.';
     } else if (country === "OTHER") {
         postcodeHelp.textContent =
-            "Please contact VANDAL to confirm delivery availability for this destination.";
+            "Contact VANDAL to confirm whether delivery is available to your destination.";
     } else {
         postcodeHelp.textContent =
-            "Enter the postal or ZIP code for your exact delivery address. " +
-            "If your country does not use postal codes, contact VANDAL before checkout.";
+            "Enter the postal or ZIP code for your exact delivery address. If your country does not use postal codes, contact VANDAL before checkout.";
     }
 }
 
-countrySelect.addEventListener("change", updateAddressHelp);
+function updateLagosAreaVisibility() {
+    const isLagos =
+        countrySelect.value === "NG" &&
+        /\blagos\b/i.test(stateInput.value.trim());
+
+    lagosAreaWrap.style.display = isLagos ? "block" : "none";
+
+    if (!isLagos) {
+        lagosArea.value = "";
+    }
+}
+
+countrySelect.addEventListener("change", function() {
+    updateAddressHelp();
+    updateLagosAreaVisibility();
+});
+
+stateInput.addEventListener("input", updateLagosAreaVisibility);
 
 /* STRUCTURED ADDRESS */
 
@@ -285,9 +335,10 @@ function getDeliveryDetails() {
         line1: document.getElementById("address").value.trim(),
         line2: document.getElementById("addressLine2").value.trim(),
         city: document.getElementById("city").value.trim(),
-        state: document.getElementById("state").value.trim(),
+        state: stateInput.value.trim(),
         country: countrySelect.value,
         zip: document.getElementById("postalCode").value.trim(),
+        lagosArea: lagosArea.value || null,
         is_residential: true
     };
 }
@@ -296,7 +347,7 @@ function getAddressSnapshot() {
     const ids = [
         "firstName", "lastName", "email", "phone",
         "address", "addressLine2", "country",
-        "state", "city", "postalCode"
+        "state", "city", "postalCode", "lagosArea"
     ];
 
     return JSON.stringify(ids.map(function(id) {
@@ -307,14 +358,58 @@ function getAddressSnapshot() {
 function getFullAddress() {
     const d = getDeliveryDetails();
 
-    return [
+    const countryOption =
+        countrySelect.options[countrySelect.selectedIndex];
+
+    const countryName = countryOption
+        ? countryOption.text
+        : d.country;
+
+    const parts = [
         d.line1,
         d.line2,
         d.city,
         d.state,
         d.zip,
-        d.country
-    ].filter(Boolean).join(", ");
+        countryName
+    ].filter(Boolean);
+
+    if (d.lagosArea) {
+        parts.push(
+            d.lagosArea === "island"
+                ? "Lagos Island delivery"
+                : "Lagos Mainland delivery"
+        );
+    }
+
+    return parts.join(", ");
+}
+
+/* SHIPPING WEIGHT ITEMS
+   Individual stickers are included only in the shipping request.
+   They are not added to the cart or charged a second time.
+*/
+
+function buildShippingCart() {
+    const shippingCart = cart.map(function(item) {
+        return Object.assign({}, item);
+    });
+
+    Object.keys(stickerSelections || {}).forEach(function(key) {
+        const quantity = Number(stickerSelections[key]) || 0;
+
+        if (quantity <= 0) return;
+
+        shippingCart.push({
+            name: "Individual Sticker",
+            product_name: "Individual Sticker",
+            isSticker: true,
+            quantity: quantity,
+            shipping_only: true
+        });
+    });
+
+    return shippingCart;
 }
 
 /* TOTALS */
@@ -322,7 +417,6 @@ function getFullAddress() {
 function getCheckoutAmounts() {
     const currency = getVandalCurrency();
 
-    // Match the shop: convert and round each product individually.
     const productSubtotal = currency === "NGN"
         ? subtotal
         : cart.reduce(function(sum, item) {
@@ -365,9 +459,17 @@ function getCheckoutAmounts() {
 }
 
 function updateTotal() {
-    const amounts = getCheckoutAmounts();
-    const currency = amounts.currency;
+    let amounts;
 
+    try {
+        amounts = getCheckoutAmounts();
+    } catch (error) {
+        document.getElementById("total").textContent =
+            "Shipping conversion unavailable. Please refresh or contact VANDAL.";
+        return;
+    }
+
+    const currency = amounts.currency;
     let html = "Subtotal: " +
         formatCheckoutMoney(amounts.productSubtotal, currency) + "<br>";
 
@@ -383,10 +485,12 @@ function updateTotal() {
 
     html += "Shipping: " + (
         selectedCourier
-            ? (freeShipping
-                ? "FREE"
-                : formatCheckoutMoney(amounts.shippingAmount, currency))
-            : "Not selected"
+            ? (
+                freeShipping
+                    ? "FREE"
+                    : formatCheckoutMoney(amounts.shippingAmount, currency)
+            )
+            : "Not calculated"
     ) + "<br>";
 
     html += "<strong>TOTAL: " +
@@ -396,7 +500,14 @@ function updateTotal() {
     document.getElementById("total").innerHTML = html;
 }
 
-window.addEventListener("vandalCurrencyChanged", updateTotal);
+window.addEventListener("vandalCurrencyChanged", function() {
+    updateTotal();
+
+    // Rebuild the displayed shipping amount in the new currency.
+    if (selectedCourier && shippingRatesLoaded) {
+        renderSelectedShippingOption();
+    }
+});
 
 /* PROMOS */
 
@@ -444,10 +555,11 @@ function resetShippingRates(message) {
     selectedShippingFee = 0;
     selectedCourier = null;
     shippingRequestToken = null;
+    shippingQuoteId = null;
     shippingAddressSnapshot = "";
 
     delivery.innerHTML =
-        '<option value="">Select a shipping option</option>';
+        '<option value="">Calculate shipping first</option>';
     delivery.disabled = true;
 
     if (message) {
@@ -461,14 +573,14 @@ function resetShippingRates(message) {
 [
     "firstName", "lastName", "email", "phone",
     "address", "addressLine2", "country",
-    "state", "city", "postalCode"
+    "state", "city", "postalCode", "lagosArea"
 ].forEach(function(id) {
     const field = document.getElementById(id);
 
     function handleAddressChange() {
         if (shippingRatesLoaded || selectedCourier) {
             resetShippingRates(
-                "Delivery details changed. Get fresh shipping rates."
+                "Delivery details changed. Recalculate your VANDAL shipping price."
             );
         }
     }
@@ -503,23 +615,28 @@ async function getShippingRates() {
 
     if (deliveryDetails.country === "OTHER") {
         showToast(
-            "Please contact VANDAL to confirm delivery availability for this country.",
+            "Contact VANDAL to confirm delivery availability for this country.",
             "error"
         );
         return;
     }
 
-    if (!/^[A-Z]{2}$/.test(deliveryDetails.country)) {
-        showToast("Select a supported destination country.", "error");
+    if (
+        deliveryDetails.country === "NG" &&
+        /\blagos\b/i.test(deliveryDetails.state) &&
+        !deliveryDetails.lagosArea
+    ) {
+        showToast("Choose Lagos Mainland or Lagos Island.", "error");
+        lagosArea.focus();
         return;
     }
 
     resetShippingRates();
 
     getRatesBtn.disabled = true;
-    getRatesBtn.innerText = "GETTING RATES...";
+    getRatesBtn.innerText = "CALCULATING...";
     shippingStatus.style.color = "#666";
-    shippingStatus.innerText = "Checking your address and available couriers...";
+    shippingStatus.innerText = "Calculating your fixed VANDAL shipping price...";
 
     try {
         const response = await fetch("/api/shipping", {
@@ -527,10 +644,10 @@ async function getShippingRates() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 name: firstName + " " + lastName,
-                email,
-                phone,
+                email: email,
+                phone: phone,
                 delivery: deliveryDetails,
-                cart
+                cart: buildShippingCart()
             })
         });
 
@@ -540,47 +657,59 @@ async function getShippingRates() {
         try {
             data = JSON.parse(responseText);
         } catch (error) {
-            throw new Error("Shipping service returned an invalid response.");
+            throw new Error("The shipping service returned an invalid response.");
         }
 
         if (!response.ok || !data.success) {
             throw new Error(
                 data.message ||
-                data.shipbubble?.message ||
-                "Unable to retrieve shipping rates."
+                "VANDAL shipping is not configured for this destination yet."
             );
         }
 
         if (!Array.isArray(data.couriers) || data.couriers.length === 0) {
-            throw new Error("No courier is currently available for this address.");
+            throw new Error(
+                "No fixed VANDAL shipping rate is available for this destination."
+            );
         }
 
         shippingRequestToken = data.request_token || null;
-        delivery.innerHTML = '<option value="">Choose a courier</option>';
+        shippingQuoteId = data.quote_id || null;
+
+        delivery.innerHTML =
+            '<option value="">Choose VANDAL Shipping</option>';
 
         data.couriers.forEach(function(courier, index) {
             const fee = Number(courier.total);
 
-            if (!Number.isFinite(fee) || fee <= 0 || !courier.rate_id) {
+            // Fixed VANDAL shipping deliberately does not require rate_id.
+            if (!Number.isFinite(fee) || fee <= 0) {
                 return;
             }
 
             const option = document.createElement("option");
             option.value = String(index);
             option.dataset.fee = String(fee);
-            option.dataset.name = courier.courier_name || "Courier";
+            option.dataset.name = courier.courier_name || "VANDAL Shipping";
             option.dataset.service =
-                courier.service_type || courier.service_code || "";
-            option.dataset.rateId = String(courier.rate_id);
+                courier.service_type || "Fixed Shipping Rate";
+            option.dataset.rateId = courier.rate_id || "";
             option.dataset.carrierId = courier.carrier_id || "";
+            option.dataset.destination =
+                courier.destination || deliveryDetails.country;
+            option.dataset.weight = String(courier.weight_kg || "");
 
-            const currency = getVandalCurrency();
-
-            let label = (courier.courier_name || "Courier") + " — " +
+            let label = "VANDAL Shipping — " +
                 formatCheckoutMoney(
-                    convertShippingFromNaira(fee, currency),
-                    currency
+                    freeShipping
+                        ? 0
+                        : convertShippingFromNaira(fee, getVandalCurrency()),
+                    getVandalCurrency()
                 );
+
+            if (freeShipping) {
+                label += " (FREE)";
+            }
 
             if (courier.delivery_eta) {
                 label += " — " + courier.delivery_eta;
@@ -591,25 +720,58 @@ async function getShippingRates() {
         });
 
         if (delivery.options.length <= 1) {
-            throw new Error("No usable courier prices were returned.");
+            throw new Error("No usable fixed shipping price was returned.");
         }
 
         shippingRatesLoaded = true;
         shippingAddressSnapshot = getAddressSnapshot();
         delivery.disabled = false;
+
+        // Select the only fixed VANDAL shipping option automatically.
+        if (delivery.options.length === 2) {
+            delivery.selectedIndex = 1;
+            delivery.dispatchEvent(new Event("change"));
+        }
+
         shippingStatus.style.color = "#2ecc71";
         shippingStatus.innerText =
-            "Shipping rates found. Choose a courier below.";
+            "Your VANDAL shipping price is ready. Review it below before paying.";
 
     } catch (error) {
         resetShippingRates();
         shippingStatus.style.color = "#ff0000";
         shippingStatus.innerText = error.message;
         showToast(error.message, "error");
-        console.error("Terminal Africa shipping error:", error);
+        console.error("VANDAL fixed shipping error:", error);
     } finally {
         getRatesBtn.disabled = false;
-        getRatesBtn.innerText = "GET SHIPPING RATES";
+        getRatesBtn.innerText = "CALCULATE SHIPPING";
+    }
+}
+
+function renderSelectedShippingOption() {
+    const option = delivery.options[delivery.selectedIndex];
+
+    if (!option || !delivery.value || !selectedCourier) return;
+
+    const currency = getVandalCurrency();
+    let amountLabel;
+
+    try {
+        amountLabel = freeShipping
+            ? "FREE"
+            : formatCheckoutMoney(
+                convertShippingFromNaira(selectedShippingFee, currency),
+                currency
+            );
+    } catch (error) {
+        amountLabel = "Conversion unavailable";
+    }
+
+    option.textContent = "VANDAL Shipping — " + amountLabel;
+
+    if (selectedCourier.service) {
+        option.textContent += " — " + selectedCourier.service;
     }
 }
 
@@ -626,13 +788,16 @@ delivery.addEventListener("change", function() {
     selectedShippingFee = Number(option.dataset.fee || 0);
 
     selectedCourier = {
-        name: option.dataset.name || "Courier",
-        service: option.dataset.service || "",
+        name: option.dataset.name || "VANDAL Shipping",
+        service: option.dataset.service || "Fixed Shipping Rate",
         fee: selectedShippingFee,
         rate_id: option.dataset.rateId || null,
-        carrier_id: option.dataset.carrierId || null
+        carrier_id: option.dataset.carrierId || null,
+        destination: option.dataset.destination || countrySelect.value,
+        weight_kg: option.dataset.weight || null
     };
 
+    renderSelectedShippingOption();
     updateTotal();
 });
 
@@ -672,9 +837,13 @@ async function validateVandalCartStock() {
     const requested = new Map();
 
     for (const item of cart) {
-        const name = String(item.name || "").trim();
-        const colorFile = String(item.image || "").trim();
+        const name = String(item.name || item.product_name || "").trim();
+        const colorFile = String(
+            item.color_file || item.image || item.colorFile || ""
+        ).trim();
+
         const quantity = Number(item.quantity || item.qty || 1);
+        const size = String(item.size || item.height || "").trim();
 
         if (
             !name || !colorFile ||
@@ -686,12 +855,17 @@ async function validateVandalCartStock() {
             };
         }
 
-        const key = JSON.stringify([name, colorFile]);
+        const key = JSON.stringify([name, colorFile, size]);
 
         if (requested.has(key)) {
             requested.get(key).quantity += quantity;
         } else {
-            requested.set(key, { name, colorFile, quantity });
+            requested.set(key, {
+                name,
+                colorFile,
+                size,
+                quantity
+            });
         }
     }
 
@@ -707,6 +881,7 @@ async function validateVandalCartStock() {
                     reservation_token: reservationToken,
                     product_name: item.name,
                     color_file: item.colorFile,
+                    size: item.size,
                     quantity: item.quantity
                 })
             });
@@ -728,7 +903,10 @@ async function validateVandalCartStock() {
         }
     }
 
-    return { valid: true, reservationToken };
+    return {
+        valid: true,
+        reservationToken: reservationToken
+    };
 }
 
 /* STICKER ORDER DATA */
@@ -768,7 +946,11 @@ function buildStickerOrderData() {
                 key;
         }
 
-        stickerData.push({ key, name, quantity });
+        stickerData.push({
+            key: key,
+            name: name,
+            quantity: quantity
+        });
     });
 
     return stickerData;
@@ -808,6 +990,19 @@ function hideVandalKeepUpPopup() {
 function showConfirmation(orderRef, transactionId) {
     const box = document.querySelector(".checkout-box");
 
+    // Escape values before inserting payment references into HTML.
+    function escapeHTML(value) {
+        return String(value).replace(/[&<>"']/g, function(character) {
+            return {
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            }[character];
+        });
+    }
+
     box.innerHTML = `
         <h1>PAYMENT SUCCESSFUL</h1>
         <p style="color:#666;margin-top:10px;">
@@ -820,11 +1015,11 @@ function showConfirmation(orderRef, transactionId) {
         </p>
         <div class="confirm-block">
             <p>Order Reference</p>
-            <h2>${orderRef}</h2>
+            <h2>${escapeHTML(orderRef)}</h2>
         </div>
         <div class="confirm-block">
             <p>Transaction ID</p>
-            <h2>${transactionId}</h2>
+            <h2>${escapeHTML(transactionId)}</h2>
         </div>
         <p style="color:#999;font-size:13px;margin-top:14px;">
             Save this reference number for any order enquiries.
@@ -862,23 +1057,33 @@ async function payNow() {
     }
 
     if (deliveryDetails.country === "OTHER") {
-        showToast("Please contact VANDAL to confirm delivery availability.", "error");
+        showToast("Contact VANDAL to confirm delivery availability.", "error");
         return;
     }
 
     if (
+        deliveryDetails.country === "NG" &&
+        /\blagos\b/i.test(deliveryDetails.state) &&
+        !deliveryDetails.lagosArea
+    ) {
+        showToast("Choose Lagos Mainland or Lagos Island.", "error");
+        lagosArea.focus();
+        return;
+    }
+
+    // Fixed VANDAL rates have no courier rate_id.
+    if (
         !shippingRatesLoaded ||
         !selectedCourier ||
-        !delivery.value ||
-        !selectedCourier.rate_id
+        !delivery.value
     ) {
-        showToast("Get shipping rates and choose a courier before paying.", "error");
+        showToast("Calculate your VANDAL shipping price before paying.", "error");
         return;
     }
 
     if (shippingAddressSnapshot !== getAddressSnapshot()) {
-        resetShippingRates("Your address changed. Get fresh shipping rates.");
-        showToast("Get fresh shipping rates for your current address.", "error");
+        resetShippingRates("Your address changed. Recalculate shipping.");
+        showToast("Recalculate shipping for your current address.", "error");
         return;
     }
 
@@ -912,12 +1117,16 @@ async function payNow() {
         const orderRef = "VANDAL-" + Date.now();
         const fullAddress = getFullAddress();
 
+        const shippingCharged = freeShipping
+            ? 0
+            : amounts.shippingAmount;
+
         const deliveryLabel = selectedCourier.name +
             (selectedCourier.service ? " - " + selectedCourier.service : "") +
             " (" + (
                 freeShipping
                     ? "FREE"
-                    : formatCheckoutMoney(amounts.shippingAmount, currency)
+                    : formatCheckoutMoney(shippingCharged, currency)
             ) + ")";
 
         const paidStickerCount = Math.max(0, totalStickerCount - 3);
@@ -941,12 +1150,13 @@ async function payNow() {
             discount_amount: amounts.discountAmount,
             courier_name: selectedCourier.name,
             courier_service: selectedCourier.service || null,
-            terminal_rate_id: selectedCourier.rate_id,
-            terminal_carrier_id: selectedCourier.carrier_id,
-            shipping_request_token: shippingRequestToken || null,
+            shipping_method: "vandal_fixed",
+            terminal_rate_id: null,
+            terminal_carrier_id: null,
+            shipping_request_token: null,
             shipping_fee_ngn: selectedShippingFee,
-            shipping_fee_charged: amounts.shippingAmount,
-            currency,
+            shipping_fee_charged: shippingCharged,
+            currency: currency,
             amount: total,
             made_to_order: true
         };
@@ -957,13 +1167,13 @@ async function payNow() {
             public_key: "FLWPUBK-3b34799c31afa84f90876a8a55afa1f0-X",
             tx_ref: orderRef,
             amount: total,
-            currency,
+            currency: currency,
             payment_options: currency === "NGN"
                 ? "card, banktransfer, ussd"
                 : "card",
 
             customer: {
-                email,
+                email: email,
                 phone_number: phone,
                 name: firstName + " " + lastName
             },
@@ -971,11 +1181,12 @@ async function payNow() {
             meta: {
                 address: fullAddress,
                 delivery_option: deliveryLabel,
-                terminal_rate_id: selectedCourier.rate_id,
-                terminal_carrier_id: selectedCourier.carrier_id || "none",
-                shipping_request_token: shippingRequestToken || "none",
+                shipping_method: "vandal_fixed",
+                terminal_rate_id: "none",
+                terminal_carrier_id: "none",
+                shipping_request_token: "none",
                 shipping_fee_quoted_ngn: selectedShippingFee,
-                shipping_fee_charged: amounts.shippingAmount,
+                shipping_fee_charged: shippingCharged,
                 payment_currency: currency,
                 promo_code: appliedCode || "none",
                 discount_amount: amounts.discountAmount,
@@ -1034,18 +1245,20 @@ async function payNow() {
                     if (!verifyResponse.ok || !verifyData.success) {
                         throw new Error(
                             verifyData.message ||
-                            "Payment could not be verified and saved."
+                            "Payment could not be verified and saved. Do not pay again."
                         );
                     }
 
                     const orderSummary = cart.map(function(item) {
                         const qty = Number(item.quantity || item.qty || 1);
-                        let line = item.name;
+                        let line = item.name || item.product_name || "Item";
 
                         if (item.isStickerPack) {
                             line += " — " + (item.packSize || "") +
                                 " STICKERS — " +
-                                (item.packMode === "pick" ? "PICK MY STICKERS" : "RANDOMISED");
+                                (item.packMode === "pick"
+                                    ? "PICK MY STICKERS"
+                                    : "RANDOMISED");
 
                             if (
                                 item.packMode === "pick" &&
@@ -1099,7 +1312,16 @@ async function payNow() {
                     }
 
                     localStorage.removeItem("cart");
-                    localStorage.removeItem("vandalStickers");
+
+                    // Clear sticker selections through the site's own function
+                    // when available; otherwise clear the known legacy storage key.
+                    if (typeof clearStickerSelections === "function") {
+                        clearStickerSelections();
+                    } else {
+                        localStorage.removeItem("vandalStickers");
+                    }
+
+                    localStorage.removeItem("vandalReservationToken");
 
                     showConfirmation(orderRef, response.transaction_id);
                     showVandalKeepUpPopup();
@@ -1142,6 +1364,7 @@ async function payNow() {
 /* INITIAL DISPLAY */
 
 updateAddressHelp();
+updateLagosAreaVisibility();
 updateTotal();
 </script>
 

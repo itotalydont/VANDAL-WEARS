@@ -17,30 +17,8 @@ export default async function handler(req, res) {
   }
 
   try {
-    const API_KEY = process.env.TERMINAL_API_KEY;
-    const PICKUP_PHONE =
-      process.env.TERMINAL_PICKUP_PHONE ||
-      process.env.SHIPBUBBLE_SENDER_PHONE;
-
-    if (!API_KEY) {
-      return res.status(500).json({
-        success: false,
-        message: "Terminal Africa API key is not configured."
-      });
-    }
-
-    if (!PICKUP_PHONE) {
-      return res.status(500).json({
-        success: false,
-        message:
-          "VANDAL's pickup phone is not configured. Add TERMINAL_PICKUP_PHONE in Vercel."
-      });
-    }
-
     const body =
-      typeof req.body === "string"
-        ? JSON.parse(req.body)
-        : req.body;
+      typeof req.body === "string" ? JSON.parse(req.body) : req.body;
 
     const name = String(body?.name || "").trim();
     const email = String(body?.email || "").trim();
@@ -48,46 +26,22 @@ export default async function handler(req, res) {
     const delivery = body?.delivery;
     const cart = body?.cart;
 
-    if (
-      !name ||
-      !email ||
-      !phone ||
-      !delivery ||
-      typeof delivery !== "object"
-    ) {
+    if (!name || !email || !phone || !delivery ||
+        typeof delivery !== "object") {
       return res.status(400).json({
         success: false,
-        message: "Please provide your contact and structured delivery details."
+        message: "Please provide your contact and delivery details."
       });
     }
 
-    const requiredAddressFields = [
-      "line1",
-      "city",
-      "state",
-      "country",
-      "zip"
-    ];
-
-    for (const field of requiredAddressFields) {
+    for (const field of ["line1", "city", "state", "country", "zip"]) {
       if (!String(delivery[field] || "").trim()) {
         return res.status(400).json({
           success: false,
-          message:
-            "Please provide your delivery " +
-            field.replace("line1", "street address") +
-            "."
+          message: "Please provide your delivery " +
+            field.replace("line1", "street address") + "."
         });
       }
-    }
-
-    const country = String(delivery.country).trim().toUpperCase();
-
-    if (!/^[A-Z]{2}$/.test(country)) {
-      return res.status(400).json({
-        success: false,
-        message: "Country must be a valid two-letter country code."
-      });
     }
 
     if (!Array.isArray(cart) || cart.length === 0) {
@@ -97,271 +51,230 @@ export default async function handler(req, res) {
       });
     }
 
+    const country = String(delivery.country).trim().toUpperCase();
+
+    if (!/^[A-Z]{2}$/.test(country)) {
+      return res.status(400).json({
+        success: false,
+        message: "Country must be a two-letter country code."
+      });
+    }
+
+    // Clothing weights in kilograms, based on VANDAL's estimates.
     const productWeights = {
-      "VANDAL JERSEY": 0.4,
-      "VANDAL TEE": 0.4,
-      "KOM TEE": 0.4,
-      "QUEEN BABY TEE": 0.4,
-      "DOUBLE WAIST": 0.8,
-      "VANDAL shorts V1": 0.8,
-      "VANDAL shorts V2": 0.8,
-      "MISCHIEF SWEATS": 0.8,
-      "FEM FOLDOVER SWEATS": 0.8,
+      "KOM TEE": 0.3,
+      "QUEEN BABY TEE": 0.3,
+      "VANDAL TEE": 0.3,
+      "VANDAL JERSEY": 0.3,
+      "VANDAL SHORTS V1": 0.45,
+      "VANDAL SHORTS V2": 0.45,
       "FEM SHORTS": 0.2,
-      "BEANIE": 0.2,
-      "VANDAL STICKER PACK": 0.1
+      "DOUBLE WAIST": 0.5,
+      "MISCHIEF SWEATS": 0.5,
+      "FEM FOLDOVER SWEATS": 0.5,
+      "BEANIE": 0.2
     };
 
-    const parcelItems = cart.map((item) => {
+    const STICKER_WEIGHT_KG = 0.0015;
+    const PACKAGING_WEIGHT_KG = 0.1;
+
+    let itemWeight = 0;
+
+    for (const item of cart) {
       const productName = String(item.name || "").trim();
-
-      const isStickerPack =
-        Boolean(item.isStickerPack) ||
-        productName === "VANDAL STICKER PACK";
-
-      const weight = isStickerPack
-        ? 0.1
-        : productWeights[productName];
-
-      if (!weight) {
-        throw new Error(
-          "Shipping weight has not been set for " +
-          (productName || "an item") +
-          "."
-        );
-      }
-
-      const quantity = Number(item.quantity || item.qty || 1);
-      const value = Number(item.price);
+      const normalizedName = productName.toUpperCase();
+      const quantity = Number(item.quantity ?? item.qty ?? 1);
 
       if (!Number.isInteger(quantity) || quantity < 1) {
         throw new Error("Invalid quantity for " + productName + ".");
       }
 
-      if (!Number.isFinite(value) || value <= 0) {
-        throw new Error("Invalid item value for " + productName + ".");
-      }
+      const isStickerPack =
+        Boolean(item.isStickerPack) ||
+        normalizedName.includes("STICKER PACK");
 
-      let description = "VANDAL " + productName;
+      const isSticker =
+        isStickerPack ||
+        Boolean(item.isSticker) ||
+        normalizedName.includes("STICKER");
+
+      let unitWeight;
 
       if (isStickerPack) {
-        description =
-          "VANDAL Sticker Pack - " +
-          String(item.packSize || "") +
-          " stickers - " +
-          (item.packMode === "pick"
-            ? "Pick My Stickers"
-            : "Randomised");
-      }
+        const packSizeValue = String(item.packSize ?? "");
+        const packSizeMatch = packSizeValue.match(/\d+/);
+        const packSize = Number(
+          packSizeMatch?.[0] ||
+          productName.match(/\b(6|9|12|15|18|21)\b/)?.[0] ||
+          0
+        );
 
-      return {
-        name: productName,
-        description,
-        type: "parcel",
-        currency: "NGN",
-        value,
-        weight,
-        quantity
-      };
-    });
-
-    async function terminalRequest(path, options = {}) {
-      const response = await fetch(
-        "https://api.terminal.africa/v1" + path,
-        {
-          ...options,
-          headers: {
-            Accept: "application/json",
-            "Content-Type": "application/json",
-            Authorization: "Bearer " + API_KEY,
-            ...(options.headers || {})
-          }
+        if (![6, 9, 12, 15, 18, 21].includes(packSize)) {
+          throw new Error(
+            "Could not determine the sticker pack size for " +
+            productName + "."
+          );
         }
-      );
 
-      const text = await response.text();
-      let data;
+        unitWeight = STICKER_WEIGHT_KG * packSize;
+      } else if (isSticker) {
+        unitWeight = STICKER_WEIGHT_KG;
+      } else {
+        unitWeight = productWeights[normalizedName];
+      }
 
-      try {
-        data = JSON.parse(text);
-      } catch {
-        console.error(
-          "Terminal Africa returned non-JSON:",
-          response.status,
-          text.slice(0, 300)
-        );
-
+      if (!Number.isFinite(unitWeight) || unitWeight <= 0) {
         throw new Error(
-          "Terminal Africa returned an invalid response."
+          "Shipping weight has not been set for " +
+          (productName || "an item") + "."
         );
       }
 
-      if (!response.ok || data.status !== true) {
-        console.error(
-          "Terminal Africa request failed:",
-          response.status,
-          data
+      itemWeight += unitWeight * quantity;
+    }
+
+    // Packaging is added once per parcel, not once per item.
+    const parcelWeight = itemWeight + PACKAGING_WEIGHT_KG;
+
+    const city = String(delivery.city).trim();
+    const state = String(delivery.state).trim();
+    const addressLine = String(delivery.line1).trim();
+    const addressLine2 = String(delivery.line2 || "").trim();
+
+    let baseRate;
+    let extraRate;
+    let weightAllowance;
+    let destination;
+
+    if (country === "NG") {
+      const normalizedState = state.toUpperCase()
+        .replace(/\bSTATE\b/g, "")
+        .trim();
+
+      if (normalizedState === "LAGOS") {
+        const fullAddress = [
+          addressLine,
+          addressLine2,
+          city,
+          state
+        ].join(" ").toUpperCase();
+
+        const islandAreas = [
+          "VICTORIA ISLAND",
+          "V.I.",
+          "IKOYI",
+          "LEKKI",
+          "AJAH",
+          "ETI-OSA",
+          "LAGOS ISLAND",
+          "EPE",
+          "ONIRU",
+          "CHEVRON",
+          "OSAPA",
+          "ADMIRALTY"
+        ];
+
+        const isIsland = islandAreas.some(area =>
+          fullAddress.includes(area)
         );
 
-        throw new Error(
-          data.message ||
-          data.error ||
-          "Terminal Africa could not process the shipping request."
-        );
+        // Default to Mainland unless an Island area is identifiable.
+        // The customer's actual area should be included in the address.
+        destination = isIsland ? "Lagos Island" : "Lagos Mainland";
+        baseRate = isIsland ? 8000 : 6000;
+      } else {
+        destination = "Other Nigerian states";
+        baseRate = 10000;
       }
 
-      return data;
-    }
+      weightAllowance = 2;
+      extraRate = 2500;
+    } else {
+      // International base prices include the additional ₦5,000.
+      const internationalRates = {
+        GH: { name: "Ghana", base: 23000, extra: 7500 },
+        GB: { name: "United Kingdom", base: 20000, extra: 7500 },
+        US: { name: "United States", base: 45000, extra: 10000 },
+        CA: { name: "Canada", base: 30000, extra: 7500 },
+        FR: { name: "France", base: 25000, extra: 8500 },
+        DE: { name: "Germany", base: 25000, extra: 8500 }
+      };
 
-    const nameParts = name.split(/\s+/);
-    const firstName = nameParts.shift() || "";
-    const lastName = nameParts.join(" ") || firstName;
+      const rate = internationalRates[country];
 
-    const pickupPhone = String(PICKUP_PHONE).trim();
-
-    const pickupAddress = {
-      name: "Valntine Ashia",
-      first_name: "Valntine",
-      last_name: "Ashia",
-      email: "wearsvandal@gmail.com",
-      phone: pickupPhone,
-      line1: "11B Shiro Street, Fadeyi",
-      line2: "",
-      city: "Lagos",
-      state: "Lagos",
-      country: "NG",
-      zip: "100001",
-      is_residential: false
-    };
-
-    const deliveryAddress = {
-      name,
-      first_name: firstName,
-      last_name: lastName,
-      email,
-      phone,
-      line1: String(delivery.line1).trim(),
-      line2: String(delivery.line2 || "").trim(),
-      city: String(delivery.city).trim(),
-      state: String(delivery.state).trim(),
-      country,
-      zip: String(delivery.zip).trim(),
-      is_residential: delivery.is_residential !== false
-    };
-
-    // Retrieve Terminal's default packaging.
-    // This does not book a shipment.
-    const packagingData = await terminalRequest(
-      "/packaging/default/terminal",
-      { method: "GET" }
-    );
-
-    const packaging = packagingData.data || {};
-    const packagingId =
-      packaging.packaging_id || packaging.id;
-
-    if (!packagingId) {
-      throw new Error(
-        "Terminal Africa did not return a usable packaging ID."
-      );
-    }
-
-    const parcel = {
-      description: "VANDAL clothing and accessories",
-      packaging_id: packagingId,
-      weight_unit: "kg",
-      items: parcelItems
-    };
-
-    // Persist the quote so its rate_id can be retained for
-    // manual shipment arrangement after production.
-    // This request does not arrange pickup or book a shipment.
-    const quoteData = await terminalRequest(
-      "/rates/shipment/quotes",
-      {
-        method: "POST",
-        body: JSON.stringify({
-          pickup_address: pickupAddress,
-          delivery_address: deliveryAddress,
-          parcel,
-          currency: "NGN",
-          persist_data: true
-        })
+      if (!rate) {
+        return res.status(422).json({
+          success: false,
+          message:
+            "Shipping prices are not configured for this country yet. " +
+            "Please contact VANDAL before placing your order."
+        });
       }
-    );
 
-    const rates = Array.isArray(quoteData.data)
-      ? quoteData.data
-      : [];
-
-    const couriers = rates
-      .filter((rate) => {
-        return (
-          rate &&
-          Number.isFinite(Number(rate.amount)) &&
-          Number(rate.amount) > 0 &&
-          rate.rate_id
-        );
-      })
-      .map((rate) => ({
-        total: Number(rate.amount),
-        courier_name: String(rate.carrier_name || "Courier"),
-        service_type: String(
-          rate.carrier_rate_description ||
-          rate.carrier_slug ||
-          "Standard Shipping"
-        ),
-        delivery_eta: String(
-          rate.delivery_time ||
-          (
-            Number.isFinite(Number(rate.delivery_eta))
-              ? Math.ceil(Number(rate.delivery_eta) / 1440) +
-                " days"
-              : "Estimated delivery time unavailable"
-          )
-        ),
-        rate_id: String(rate.rate_id),
-        currency: String(rate.currency || "NGN"),
-        carrier_id: rate.carrier_id || null
-      }));
-
-    if (couriers.length === 0) {
-      return res.status(422).json({
-        success: false,
-        message:
-          "No shipping rates are available for this destination and parcel."
-      });
+      destination = rate.name;
+      baseRate = rate.base;
+      extraRate = rate.extra;
+      weightAllowance = 1;
     }
 
-    couriers.sort((a, b) => a.total - b.total);
+    // Charge one extra-weight increment for each started 0.5 kg
+    // above the included weight allowance.
+    const extraWeightSteps = parcelWeight > weightAllowance
+      ? Math.ceil(
+          (parcelWeight - weightAllowance) / 0.5 - 1e-9
+        )
+      : 0;
+
+    const extraWeightCharge = extraWeightSteps * extraRate;
+    const shippingTotal = baseRate + extraWeightCharge;
+
+    const formattedWeight = Number(parcelWeight.toFixed(4));
+
+    const courier = {
+      total: shippingTotal,
+      courier_name: "VANDAL Shipping",
+      service_type: "Fixed Shipping Rate",
+      delivery_eta: "Confirmed after dispatch",
+      rate_id: null,
+      currency: "NGN",
+      carrier_id: null,
+      destination,
+      weight_kg: formattedWeight,
+      included_weight_kg: weightAllowance,
+      base_rate: baseRate,
+      extra_weight_steps: extraWeightSteps,
+      extra_weight_charge: extraWeightCharge,
+      packaging_weight_kg: PACKAGING_WEIGHT_KG
+    };
 
     return res.status(200).json({
       success: true,
+      pricing_type: "vandal_fixed",
       validated_address: {
         formatted_address: [
-          deliveryAddress.line1,
-          deliveryAddress.line2,
-          deliveryAddress.city,
-          deliveryAddress.state,
-          deliveryAddress.country,
-          deliveryAddress.zip
+          addressLine,
+          addressLine2,
+          city,
+          state,
+          country,
+          String(delivery.zip).trim()
         ].filter(Boolean).join(", "),
-        country: deliveryAddress.country,
-        state: deliveryAddress.state,
-        city: deliveryAddress.city
+        country,
+        state,
+        city
       },
+      parcel_weight_kg: formattedWeight,
       request_token: null,
-      couriers,
-      cheapest_courier: couriers[0],
+      couriers: [courier],
+      cheapest_courier: courier,
       fastest_courier: null
     });
   } catch (error) {
-    console.error("VANDAL Terminal shipping error:", error);
+    console.error("VANDAL fixed shipping error:", error);
 
-    return res.status(502).json({
+    return res.status(400).json({
       success: false,
-      message:
-        error.message || "Unable to calculate shipping rates."
+      message: error.message || "Unable to calculate shipping."
     });
   }
 }
